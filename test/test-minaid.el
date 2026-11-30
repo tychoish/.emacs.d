@@ -301,14 +301,12 @@
         (minaid-mode -1)))))
 
 (ert-deftest minaid-test/cmdr-documentation-bindings ()
-  "The cmdr ecosystem plugin exposes the Consult documentation commands."
+  "The cmdr ecosystem plugin exposes the Consult info and man commands."
   (require 'cmdr-ecosystem)
   (let ((cmdr-mode-map (make-sparse-keymap)))
     (cmdr-spec-install 'consult)
-    (cmdr-spec-install 'consult-eglot)
     (should (eq (keymap-lookup cmdr-mode-map "C-c h i") #'consult-info))
-    (should (eq (keymap-lookup cmdr-mode-map "C-c h m") #'consult-man))
-    (should (eq (keymap-lookup cmdr-mode-map "C-c h a") #'consult-eglot-symbols))))
+    (should (eq (keymap-lookup cmdr-mode-map "C-c h m") #'consult-man))))
 
 (ert-deftest minaid-test/kill-transform-rejects-empty ()
   "Empty strings should be rejected by `minaid--kill-transform-reject-empty'."

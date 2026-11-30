@@ -356,18 +356,24 @@ correctly and reads from the minibuffer using the candidate's command."
   (skip-unless (or (featurep 'mu4e-draft) (locate-library "mu4e-draft")))
   (require 'mu4e-draft)
   (load (locate-library "mu4e-draft") nil t)
-  (let ((expected "--------------------------"))
-    (should (equal (substring-no-properties mail-header-separator) expected))
-    (with-temp-buffer
-      (insert "Subject: Example\n\nBody\n")
-      (mu4e--delimit-headers)
-      (should (equal (substring-no-properties mu4e--header-separator) expected))
-      (should (string-match-p (concat "^" (regexp-quote expected) "$") (buffer-string)))
-      (mu4e--delimit-headers t)
-      (should (equal (buffer-string) "Subject: Example\n\nBody\n"))
-      (mu4e--delimit-headers)
-      (mail-sendmail-undelimit-header)
-      (should (equal (buffer-string) "Subject: Example\n\nBody\n")))))
+  (let ((was-on (bound-and-true-p mailx-global-mode)))
+    (unwind-protect
+        (progn
+          (mailx-global-mode 1)
+          (let ((expected "--------------------------"))
+            (should (equal (substring-no-properties mail-header-separator) expected))
+            (with-temp-buffer
+              (insert "Subject: Example\n\nBody\n")
+              (mu4e--delimit-headers)
+              (should (equal (substring-no-properties mu4e--header-separator) expected))
+              (should (string-match-p (concat "^" (regexp-quote expected) "$") (buffer-string)))
+              (mu4e--delimit-headers t)
+              (should (equal (buffer-string) "Subject: Example\n\nBody\n"))
+              (mu4e--delimit-headers)
+              (mail-sendmail-undelimit-header)
+              (should (equal (buffer-string) "Subject: Example\n\nBody\n")))))
+      (unless was-on
+        (mailx-global-mode -1)))))
 
 (provide 'test-setup-core)
 ;;; test-setup-core.el ends here
