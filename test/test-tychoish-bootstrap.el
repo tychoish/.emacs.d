@@ -877,6 +877,9 @@
     (should-not (memq 'agent-shell-queue-global-mode ops)))
   (should (equal (alist-get 'cmdr-spec-agent-shell-activate-hook sprite-state-mode-hooks)
                  '(agent-shell-queue-global-mode mcpkit-agent-shell-mode mcpkit-init-services)))
+  (should (memq 'mailx-global-mode
+                (ensure-list (alist-get 'cmdr-spec-mail-activate-hook sprite-state-mode-hooks))))
+  (should-not (alist-get 'cmdr-spec-mailx-activate-hook sprite-state-mode-hooks))
   (let (loaded removed)
     (cl-letf (((symbol-function 'require)
                (lambda (feature &rest _) (setq loaded feature)))

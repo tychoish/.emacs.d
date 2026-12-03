@@ -281,7 +281,7 @@ upgrades via `elpaish-install-register-upgrade-package'.")
         (cmdr-spec-denote-activate-hook . (denote-tree-mode
                                            consult-notes-denote-mode
                                            denote-rename-buffer-mode))
-        (cmdr-spec-mailx-activate-hook . mailx-global-mode)
+        (cmdr-spec-mail-activate-hook . mailx-global-mode)
         (compilation-mode-hook . builder-mode)))
 
 (setq sprite-state-auto-mode-alist
