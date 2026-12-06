@@ -328,6 +328,7 @@ upgrades via `elpaish-install-register-upgrade-package'.")
     sprite-state-start-desktop
     (:mode sprite-mode)
     (:mode minaid-mode)
+    (:mode stax-global-mode)
     bootstrap-setup-builder
     bootstrap-alert
     bootstrap-schedule-maintenance
