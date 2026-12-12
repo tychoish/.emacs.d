@@ -6,6 +6,7 @@
 ;;   (ert "^bootstrap/")
 
 (require 'ert)
+(add-to-list 'load-path (file-name-directory (or load-file-name buffer-file-name)))
 (require 'test-helper)
 (require 'sprite)
 (require 'overmark)
@@ -13,6 +14,8 @@
 (require 'bootstrap)
 (require 'eglox-project)
 (require 'elpaish-install)
+(require 'cmdr-ecosystem)
+(require 'cmdr-integrations)
 
 (defvar org-directory)
 (defvar denote-directory)
@@ -38,7 +41,8 @@
 (ert-deftest bootstrap/magit-dash-prune-configuration ()
   "Configure the current Magit Dash prefetch hook and cache variable."
   (should (memq 'magit-dash-prune-lazy-prefetch
-                (alist-get 'magit-status-mode-hook sprite-state-mode-hooks)))
+                (ensure-list (alist-get 'magit-status-mode-hook
+                                        (cmdr-spec-hooks (cmdr-spec-get 'magit-dash-prefetch))))))
   (should (fboundp 'magit-dash-prune-lazy-prefetch))
   (should (equal (alist-get 'magit-dash-prune-cache-dir sprite-state-mappings)
                  "magit-dash-gh-prune/")))
@@ -46,11 +50,10 @@
 (ert-deftest bootstrap/magit-status-sections-preserve-defaults ()
   "Custom status sections must not prevent Magit's defaults from loading."
   (require 'magit-status)
-  (bootstrap-magit-status-add-modules)
-  (bootstrap-magit-status-add-worktrees)
-  (let ((hooks (alist-get 'magit-status-mode-hook sprite-state-mode-hooks)))
-    (should (memq 'bootstrap-magit-status-add-modules hooks))
-    (should (memq 'bootstrap-magit-status-add-worktrees hooks)))
+  (cmdr-magit-status-setup)
+  (should (eq (alist-get 'magit-status-mode-hook
+                         (cmdr-spec-hooks (cmdr-spec-get 'magit)))
+              'cmdr-magit-status-setup))
   (should-not (assq 'magit-status-sections-hook sprite-state-mode-hooks))
   (seq-do (lambda (section)
             (should (memq section magit-status-sections-hook)))
@@ -691,8 +694,9 @@
     (should (memq #'bootstrap-startup-mark-complete emacs-startup-hook))
     (should (memq #'bootstrap-setup-custom-file after-init-hook))
     (should (memq 'hud-modeline-mode ops))
-    (should (memq 'agent-shell-quota-mode-line-mode
-                  (alist-get 'agent-shell-mode-hook sprite-state-mode-hooks)))
+    (should (eq 'cmdr-agent-shell-setup
+                (alist-get 'agent-shell-mode-hook
+                           (cmdr-spec-hooks (cmdr-spec-get 'agent-shell)))))
     (should-not (memq 'agent-shell-quota-mode-line-mode ops))
     (should (= agent-shell-quota-refresh-interval 300))
     (should (equal gptel-cache '(system tool)))
@@ -826,6 +830,17 @@
                             sprite-state-mode-hooks))))
   (should-not (assq 'sprite-state-mode-global-mode-hook sprite-state-mode-hooks)))
 
+(ert-deftest bootstrap/savehist-dashux-dependency-is-installed ()
+  "Resolve the startup history dependency without a development checkout."
+  (let ((load-path (seq-remove
+                    (lambda (directory)
+                      (and (stringp directory)
+                           (string-match-p "/src/dashux/?\\'" directory)))
+                    load-path)))
+    (should (locate-library "dashux")))
+  (should (eq (alist-get 'savehist-mode-hook sprite-state-mode-hooks)
+              'dashux-setup-savehist)))
+
 (ert-deftest bootstrap/startup-priorities-and-dependencies ()
   "Initialize early interaction and register dependencies before consumers."
   (let ((ops (bootstrap-test/startup-functions)))
@@ -836,7 +851,8 @@
                 (should after)
                 (should (< before after))))
             '((sprite-state-configure . sprite-state-global-mode)
-              (cmdr-spec-discover . sprite-state-global-mode)
+              (sprite-state-global-mode . cmdr-frame-mode)
+              (sprite-state-global-mode . cmdr-spec-discover)
               (cmdr-spec-discover . minaid-mode)
               (cmdr-mode . sprite-mode)
               (sprite-state-start-desktop . sprite-mode)
@@ -876,9 +892,8 @@
     (should-not (memq 'bootstrap-require-builder-tasks ops))
     (should-not (memq 'agent-shell-queue-global-mode ops)))
   (should (equal (alist-get 'cmdr-spec-agent-shell-activate-hook sprite-state-mode-hooks)
-                 '(agent-shell-queue-global-mode mcpkit-agent-shell-mode mcpkit-init-services)))
-  (should (memq 'mailx-global-mode
-                (ensure-list (alist-get 'cmdr-spec-mail-activate-hook sprite-state-mode-hooks))))
+                 '(mcpkit-agent-shell-mode mcpkit-init-services)))
+  (should (memq 'cmdr-mail-setup (cmdr-spec-activate-hook (cmdr-spec-get 'mail))))
   (should-not (alist-get 'cmdr-spec-mailx-activate-hook sprite-state-mode-hooks))
   (let (loaded removed)
     (cl-letf (((symbol-function 'require)
@@ -900,45 +915,6 @@
       (bootstrap-treesit-auto)
       (should loaded)
       (should (equal treesit-auto-langs '(go rust))))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;; bootstrap-set-up-ssh-agent
-
-(ert-deftest bootstrap/ssh-agent-returns-existing-env ()
-  "Returns the current SSH_AUTH_SOCK value when already set."
-  (cl-letf (((symbol-function 'getenv)
-             (lambda (var)
-               (when (equal var "SSH_AUTH_SOCK")
-                 "/run/user/1000/ssh-agent.socket"))))
-    (should (equal "/run/user/1000/ssh-agent.socket"
-                   (bootstrap-set-up-ssh-agent)))))
-
-(ert-deftest bootstrap/ssh-agent-returns-nil-when-no-socket ()
-  "Returns nil when env is unset and no socket candidates exist."
-  (cl-letf (((symbol-function 'getenv) (lambda (_) nil))
-            ((symbol-function 'directory-files) (lambda (&rest _) nil))
-            ((symbol-function 'file-writable-p) (lambda (_) nil)))
-    (should-not (bootstrap-set-up-ssh-agent))))
-
-(ert-deftest bootstrap/ssh-agent-sets-env-from-candidate ()
-  "Sets and returns SSH_AUTH_SOCK from first socket candidate."
-  (let ((socket "/tmp/ssh-abc/agent.123")
-        assigned)
-    (cl-letf (((symbol-function 'getenv) (lambda (_) nil))
-              ((symbol-function 'directory-files) (lambda (&rest _) (list socket)))
-              ((symbol-function 'file-writable-p) (lambda (path) (equal path socket)))
-              ((symbol-function 'setenv)
-               (lambda (var val) (setq assigned (cons var val)) val)))
-      (should (equal socket (bootstrap-set-up-ssh-agent)))
-      (should (equal assigned (cons "SSH_AUTH_SOCK" socket))))))
-
-(ert-deftest bootstrap/ssh-agent-return-type ()
-  "Return value is always a string or nil."
-  (cl-letf (((symbol-function 'getenv) (lambda (_) nil))
-            ((symbol-function 'directory-files) (lambda (&rest _) nil))
-            ((symbol-function 'file-writable-p) (lambda (_) nil)))
-    (let ((result (bootstrap-set-up-ssh-agent)))
-      (should (or (null result) (stringp result))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 (ert-deftest bootstrap/show-whitespace-mode-enabled-from-editing-hooks ()

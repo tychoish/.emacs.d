@@ -3,6 +3,7 @@
 (require 'ert)
 (require 'seq)
 (require 'sprite-state)
+(require 'cmdr-ecosystem)
 
 (defvar dired-mode-hook)
 (defvar sqlite-mode-hook)
@@ -16,9 +17,11 @@
   (should (eq (cdr (assoc "\\.txt\\'" sprite-state-auto-mode-alist)) 'markdown-mode))
   (should (eq (cdr (assoc "\\.service\\'" sprite-state-auto-mode-alist)) 'conf-unix-mode))
   (should (eq (cdr (assoc "\\.rst\\'" sprite-state-auto-mode-alist)) 'rst-mode))
-  (should (eq (cdr (assq 'dired-mode-hook sprite-state-mode-hooks)) 'nerd-icons-dired-mode))
+  (should (eq (alist-get 'dired-mode-hook (cmdr-spec-hooks (cmdr-spec-get 'dired-icons)))
+              'nerd-icons-dired-mode))
   (should (eq (cdr (assq 'minibuffer-setup-hook sprite-state-mode-hooks)) 'bootstrap-enable-nerd-icons-completion))
-  (should (eq (cdr (assq 'sqlite-mode-hook sprite-state-mode-hooks)) 'sqlite-extras-minor-mode))
+  (should (eq (alist-get 'sqlite-mode-hook (cmdr-spec-hooks (cmdr-spec-get 'sqlite-extras)))
+              'sqlite-extras-minor-mode))
   (should (equal (cdr (assq 'LaTeX-mode-hook sprite-state-mode-hooks))
                  '(turn-on-reftex visual-line-mode turn-off-auto-fill))))
 
@@ -37,23 +40,27 @@
                    '(pre-dired-fn nerd-icons-dired-mode)))))
 
 (ert-deftest setup-modes/initialize-merges-auto-mode-alist-and-hooks ()
-  "Ensure `sprite-state' initializes mode associations and hooks."
+  "Initialize state associations and package-owned hooks before buffers open."
   (let ((auto-mode-alist '(("\\.txt\\'" . text-mode)))
         (dired-mode-hook nil)
         (sqlite-mode-hook nil)
         (LaTeX-mode-hook nil)
-        (sprite-state--owned-hooks nil))
+        (sprite-state--owned-hooks nil)
+        (cmdr-spec--owned-hooks nil))
     (unwind-protect
         (progn
           (sprite-state-modes-initialize)
           (sprite-state--add-hooks)
+          (cmdr-spec-install 'dired-icons)
+          (cmdr-spec-install 'sqlite-extras)
           (should (eq (cdr (assoc "\\.txt\\'" auto-mode-alist)) 'markdown-mode))
           (should (memq 'nerd-icons-dired-mode dired-mode-hook))
           (should (memq 'sqlite-extras-minor-mode sqlite-mode-hook))
           (should (memq 'turn-on-reftex LaTeX-mode-hook))
           (should (memq 'visual-line-mode LaTeX-mode-hook))
           (should (memq 'turn-off-auto-fill LaTeX-mode-hook)))
-      (sprite-state--remove-hooks))))
+      (sprite-state--remove-hooks)
+      (cmdr-spec-remove-hooks))))
 
 (provide 'test-setup-modes)
 ;;; test-setup-modes.el ends here

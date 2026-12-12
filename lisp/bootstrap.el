@@ -47,8 +47,6 @@
 (declare-function package-install "package")
 (declare-function sprite-batch-startup "sprite-batch")
 (declare-function sprite-run-batch "sprite-batch")
-(declare-function magit-insert-worktrees "magit-worktree")
-(declare-function magit-insert-modules "magit-submodule")
 (declare-function sprite-state-path "sprite")
 (declare-function sprite-state-configure "sprite-state")
 (declare-function sprite-instance-name "sprite")
@@ -243,47 +241,23 @@ upgrades via `elpaish-install-register-upgrade-package'.")
         (projectile-frecency-file . "projectile-frecency.eld")))
 
 (setq sprite-state-mode-hooks
-      '((dired-mode-hook . nerd-icons-dired-mode)
-        (minibuffer-setup-hook . bootstrap-enable-nerd-icons-completion)
-        (sqlite-mode-hook . sqlite-extras-minor-mode)
+      '((minibuffer-setup-hook . bootstrap-enable-nerd-icons-completion)
         (LaTeX-mode-hook . (turn-on-reftex visual-line-mode turn-off-auto-fill))
         (prog-mode-hook . (overmark-global-mode treesit-auto-mode))
         (text-mode-hook . (overmark-global-mode))
-        (special-mode-hook . popper-mode)
-        (compilation-mode . popper-mode)
-        (popper-mode-hook . popper-echo-mode)
+        (savehist-mode-hook . dashux-setup-savehist)
         (org-mode-hook . (orgx-fill-guard-mode aggressive-fill-paragraph-mode))
         (markdown-mode-hook . (orgx-fill-guard-mode aggressive-fill-paragraph-mode))
-        (magit-status-mode-hook . (magit-dash-prune-lazy-prefetch
-                                   bootstrap-magit-status-add-modules
-                                   bootstrap-magit-status-add-worktrees))
-        (agent-shell-mode-hook . (agent-shell-bold-input-setup
-                                  ansi-color-for-comint-mode-on
-                                  agent-shell-quota-mode-line-mode
-                                  agent-shell-queue-ask-steering-mode
-                                  agent-shell-notifications-mode
-                                  agent-shell-queue-overload-mode))
-        (agent-shell-viewport-edit-mode-hook . agent-shell-notifications-viewport-edit-mode)
-        (agent-shell-viewport-view-mode-hook . agent-shell-notifications-viewport-view-mode)
+        (agent-shell-mode-hook . agent-shell-bold-input-setup)
         (elpaish-install-after-package-install-hook . cmdr-spec-discover)
         (sprite-state-global-mode-hook . annotated-completing-read-setup-history)
         (sprite-state-reload-hook . cmdr-spec-discover)
-        (cmdr-frame-mode-hook . (bootstrap-set-up-fringe-mode
-                                 xterm-mouse-mode))
+        (cmdr-frame-mode-hook . (bootstrap-set-up-fringe-mode xterm-mouse-mode))
         (hud-modeline-mode-hook . (column-number-mode))
         (erc-mode-hook . bootstrap-require-tracking)
-        (eat-mode-hook . bootstrap-ensure-ssh-agent)
-        (magit-mode-hook . (bootstrap-ensure-ssh-agent
-                            bootstrap-enable-magit-diff-edit-hunk))
-        (cmdr-spec-agent-shell-activate-hook . (agent-shell-queue-global-mode
-                                                mcpkit-agent-shell-mode
-                                                mcpkit-init-services))
-        (cmdr-spec-gptel-activate-hook . mcpkit-gptel-mode)
-        (cmdr-spec-denote-activate-hook . (denote-tree-mode
-                                           consult-notes-denote-mode
-                                           denote-rename-buffer-mode))
-        (cmdr-spec-mail-activate-hook . mailx-global-mode)
-        (compilation-mode-hook . builder-mode)))
+        (magit-mode-hook . bootstrap-enable-magit-diff-edit-hunk)
+        (cmdr-spec-agent-shell-activate-hook . (mcpkit-agent-shell-mode mcpkit-init-services))
+        (cmdr-spec-gptel-activate-hook . mcpkit-gptel-mode)))
 
 (setq sprite-state-auto-mode-alist
       '(("\\.xml\\'" . nxml-mode)
@@ -310,10 +284,10 @@ upgrades via `elpaish-install-register-upgrade-package'.")
 
     ;; State paths, primary keymaps, and completion history come next.
     sprite-state-configure
+    (:mode sprite-state-global-mode)
     (:mode cmdr-mode)
     (:mode cmdr-frame-mode)
     (:op cmdr-spec-discover)
-    (:mode sprite-state-global-mode)
 
     (:mode delete-selection-mode)
     (:mode winner-mode)
@@ -330,7 +304,6 @@ upgrades via `elpaish-install-register-upgrade-package'.")
     (:mode minaid-mode)
     (:mode stax-global-mode)
     bootstrap-setup-builder
-    bootstrap-alert
     bootstrap-schedule-maintenance
     (:mode hud-modeline-mode)))
 
@@ -373,8 +346,6 @@ upgrades via `elpaish-install-register-upgrade-package'.")
 (defun agent-shell-bold-input-setup () (face-remap-add-relative 'comint-highlight-input :weight 'bold))
 (defun bootstrap-set-up-fringe-mode () (set-fringe-mode (if (equal sprite-instance-id "hud") 0 '(4 . 4))))
 (defun bootstrap-startup-mark-complete () (setq bootstrap-startup-complete-time (or bootstrap-startup-complete-time (current-time))))
-(defun bootstrap-magit-status-add-worktrees () (add-hook 'magit-status-sections-hook #'magit-insert-worktrees t))
-(defun bootstrap-magit-status-add-modules () (add-hook 'magit-status-sections-hook #'magit-insert-modules t))
 (defun bootstrap-enable-magit-diff-edit-hunk () (put 'magit-diff-edit-hunk-commit 'disabled nil))
 (defun bootstrap-enable-nerd-icons-completion () (remove-hook 'minibuffer-setup-hook #'bootstrap-enable-nerd-icons-completion) (nerd-icons-completion-mode 1))
 (defun bootstrap-schedule-maintenance () (unless noninteractive (sprite-run-batch :run-after 300 :operations bootstrap-package-maintenance)))
@@ -399,7 +370,7 @@ upgrades via `elpaish-install-register-upgrade-package'.")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; higher order functions -- probably belong somewhere else, but here for now
+;; Personal appearance policy
 
 (defun bootstrap-default-theme ()
   (setq modus-themes-deuteranopia t)
@@ -409,43 +380,6 @@ upgrades via `elpaish-install-register-upgrade-package'.")
           (message-separator bg-main)))
 
   (modus-themes-select 'modus-operandi))
-
-(defun bootstrap-alert ()
-  (setq alert-default-style
-        (cond
-         ((and (eq system-type 'darwin)
-               (display-graphic-p))
-          'osx-notifier)
-         ((eq system-type 'darwin)
-          'notifier)
-         ((executable-find "notify-send")
-          'libnotify)
-         ((and (eq system-type 'gnu/linux) (getenv "DBUS_SESSION_BUS_ADDRESS"))
-          'notifications)
-         (t
-          'message))))
-
-;; ssh-agent -- tools to make sure emacs session can connect to ssh-agent
-(defun bootstrap-ensure-ssh-agent ()
-  "Ensure SSH agent is configured and remove hooks."
-  (bootstrap-set-up-ssh-agent)
-  (remove-hook 'eat-mode-hook #'bootstrap-ensure-ssh-agent)
-  (remove-hook 'magit-mode-hook #'bootstrap-ensure-ssh-agent))
-
-(defun bootstrap-set-up-ssh-agent ()
-  (interactive)
-  (let (env-value sockets)
-    (unless (setq env-value (getenv "SSH_AUTH_SOCK"))
-      (setq sockets (thread-last
-                      (directory-files temporary-file-directory t ".*ssh-.*/agent.*" :nosort)
-                      (append (list (format "/run/user/%d/ssh-agent.socket" (user-uid))))
-                      (seq-remove #'null)
-                      (seq-uniq)
-                      (seq-filter #'file-writable-p)
-                      (seq-sort #'string-greaterp))))
-    (when (length> sockets 0)
-      (setq env-value (setenv "SSH_AUTH_SOCK" (car sockets))))
-      env-value))
 
 (provide 'bootstrap)
 ;;; bootstrap.el ends here
