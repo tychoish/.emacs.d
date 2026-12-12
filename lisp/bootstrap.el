@@ -344,7 +344,7 @@ upgrades via `elpaish-install-register-upgrade-package'.")
 (setq bootstrap-packages
       '((agent-shell-libs . (acp shell-maker))
         (agent-shell . (agent-shell agent-shell-notifications agent-shell-queue agent-shell-workflow))
-        (emax-core-libs . (sprite annotated-completing-read clix logx gen  xtdlib mcpkit))
+        (emax-core-libs . (sprite annotated-completing-read dashux clix logx gen xtdlib mcpkit))
         (text-rendering . (overmark modus-themes))
         (emax-applications . (arch builder magit-dash elpaish elpaish-keyring hitl telega-bot hud-modeline stax))
         (deltas . (magit code-review diff-review))
