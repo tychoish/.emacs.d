@@ -1,4 +1,4 @@
-;; init.el -- tycho's emacs configuration -*- lexical-binding: t; -*-
+;;; init.el --- Package activation and configuration entry point -*- lexical-binding: t; -*-
 
 ;;; Commentary:
 
@@ -7,8 +7,17 @@
 
 ;;; Code:
 
+(eval-when-compile
+  (when (bound-and-true-p byte-compile-current-file)
+    (require 'early-init)
+    (require 'clix)))
+
+(defvar server-use-tcp)
+
 (declare-function bootstrap-initialize-packages "bootstrap")
 (declare-function bootstrap-load-user-local-config "bootstrap")
+(declare-function builder-org-babel-execute-file "builder-tasks")
+(declare-function builder-org-babel-execute-directory "builder-tasks")
 
 (with-gc-suppressed
  (with-slow-op-timer "<init> [site] all"

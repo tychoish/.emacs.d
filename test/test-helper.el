@@ -7,6 +7,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'seq)
 
 (defvar test-helper-root nil
   "Repository root directory, set once `test-helper' loads.")
@@ -29,10 +30,12 @@
               (load af t t)))))))
   (let ((src-dir (expand-file-name "~/src")))
     (when (file-directory-p src-dir)
-      (dolist (pkg '("arch.el" "elpaish/pkg" "sprite" "mcpkit.el" "hud-modeline" "agent-shell-queue"))
-        (let ((dir (file-name-concat src-dir pkg)))
-          (when (file-directory-p dir)
-            (add-to-list 'load-path dir)))))))
+      (seq-do (lambda (package)
+                (let ((directory (file-name-concat src-dir package)))
+                  (when (file-directory-p directory)
+                    (add-to-list 'load-path directory))))
+              '("arch.el" "hitl" "elpaish/pkg" "sprite" "mcpkit.el"
+                "hud-modeline" "agent-shell-queue")))))
 
 ;;; Code coverage (undercover.el)
 ;;

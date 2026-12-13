@@ -57,6 +57,7 @@
 (declare-function arch-elpa-register-packages "arch-elpa-bootstrap" (&rest pkgs))
 (declare-function arch-elpa-register-groups "arch-elpa-bootstrap" (groups))
 (declare-function nerd-icons-completion-mode "nerd-icons-completion")
+(declare-function modus-themes-select "modus-themes")
 
 ;; Dynamic variables configured here or populated by other packages
 (defvar package-quickstart-file)
@@ -78,6 +79,24 @@
 (defvar treesit-auto-langs)
 (defvar agent-shell-quota-refresh-interval)
 (defvar gptel-cache)
+(defvar sprite-mode-map-prefix)
+(defvar sprite-state-mode-hooks)
+(defvar sprite-state-auto-mode-alist)
+(defvar alert-log-messages)
+(defvar alert-fade-time)
+(defvar ns-function-modifier)
+(defvar ns-command-modifier)
+(defvar ns-option-modifier)
+(defvar emojify-display-style)
+(defvar denote-dash-default-filter)
+(defvar denote-known-keywords)
+(defvar denote-explore-network-format)
+(defvar diff-review-command-prefix)
+(defvar agent-shell-header-style)
+(defvar agent-shell-anthropic-default-session-mode-id)
+(defvar agent-shell-prefer-session-resume)
+(defvar modus-themes-deuteranopia)
+(defvar modus-themes-common-palette-overrides)
 
 (defvar bootstrap-startup-complete-time nil
   "Timestamp when startup finished.")
