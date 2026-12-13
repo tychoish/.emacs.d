@@ -888,6 +888,22 @@
       (should (equal called 1))
       (should-not (memq #'bootstrap-enable-nerd-icons-completion minibuffer-setup-hook)))))
 
+(ert-deftest bootstrap/winner-mode-deferred-and-self-removes ()
+  "Ensure `winner-mode' is deferred via `sprite-state-mode-hooks' and self-removes."
+  (should-not (memq 'winner-mode (bootstrap-test/startup-functions)))
+  (let ((expected-hook (if (daemonp) 'server-after-make-frame-hook 'pre-command-hook)))
+    (should (eq (alist-get expected-hook sprite-state-mode-hooks)
+                'bootstrap-enable-winner-mode)))
+  (let ((server-after-make-frame-hook '(bootstrap-enable-winner-mode))
+        (pre-command-hook '(bootstrap-enable-winner-mode))
+        (called nil))
+    (cl-letf (((symbol-function 'winner-mode)
+               (lambda (arg) (setq called arg))))
+      (bootstrap-enable-winner-mode)
+      (should (equal called 1))
+      (should-not (memq #'bootstrap-enable-winner-mode server-after-make-frame-hook))
+      (should-not (memq #'bootstrap-enable-winner-mode pre-command-hook)))))
+
 (ert-deftest bootstrap/deferred-builder-and-agent-shell-integrations ()
   "Defer task and queue loading until their respective features are used."
   (let ((ops (bootstrap-test/startup-functions)))

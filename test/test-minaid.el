@@ -8,6 +8,7 @@
 (require 'grepx)
 (require 'comint)
 (require 'corfu-quick)
+(defvar marginalia-mode-hook nil)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Alias and Keymap Tests

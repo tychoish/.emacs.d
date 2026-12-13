@@ -58,6 +58,8 @@
 (declare-function arch-elpa-register-groups "arch-elpa-bootstrap" (groups))
 (declare-function nerd-icons-completion-mode "nerd-icons-completion")
 (declare-function modus-themes-select "modus-themes")
+(declare-function winner-mode "winner")
+(declare-function bootstrap-schedule-idle-gc "early-init")
 
 ;; Dynamic variables configured here or populated by other packages
 (defvar package-quickstart-file)
@@ -150,7 +152,20 @@ upgrades via `arch-elpa-register-upgrade-package'.")
       (let ((name (file-name-sans-extension (file-name-nondirectory file))))
 	(require (intern name))))))
 
+(defvar bootstrap--saved-startup-gc nil
+  "Saved `(GC-CONS-THRESHOLD . GC-CONS-PERCENTAGE)' during startup batch.")
+
+(defun bootstrap--restore-startup-gc ()
+  "Restore GC parameters saved when the startup batch began."
+  (when bootstrap--saved-startup-gc
+    (setq gc-cons-threshold (car bootstrap--saved-startup-gc))
+    (setq gc-cons-percentage (cdr bootstrap--saved-startup-gc))
+    (setq bootstrap--saved-startup-gc nil)
+    (when (fboundp 'bootstrap-schedule-idle-gc)
+      (bootstrap-schedule-idle-gc 8))))
+
 (defun bootstrap-report-startup-timing ()
+  (bootstrap--restore-startup-gc)
   (let ((startup-time (float-time (time-subtract bootstrap-startup-complete-time before-init-time)))
 	(init-time (float-time (time-subtract after-init-time before-init-time)))
 	(wall-time (float-time (setq bootstrap-end-to-end-time (or bootstrap-end-to-end-time
@@ -268,7 +283,9 @@ upgrades via `arch-elpa-register-upgrade-package'.")
         (projectile-frecency-file . "projectile-frecency.eld")))
 
 (setq sprite-state-mode-hooks
-      '((minibuffer-setup-hook . bootstrap-enable-nerd-icons-completion)
+      `((minibuffer-setup-hook . bootstrap-enable-nerd-icons-completion)
+        (,(if (daemonp) 'server-after-make-frame-hook 'pre-command-hook)
+         . bootstrap-enable-winner-mode)
         (LaTeX-mode-hook . (turn-on-reftex visual-line-mode turn-off-auto-fill))
         (prog-mode-hook . (overmark-global-mode treesit-auto-mode))
         (text-mode-hook . (overmark-global-mode))
@@ -316,7 +333,6 @@ upgrades via `arch-elpa-register-upgrade-package'.")
     (:op cmdr-spec-discover)
 
     (:mode delete-selection-mode)
-    (:mode winner-mode)
 
     ;; Programming and project integrations before restoring buffers.
     (:mode eglox-global-mode)
@@ -374,14 +390,20 @@ upgrades via `arch-elpa-register-upgrade-package'.")
 (defun bootstrap-startup-mark-complete () (setq bootstrap-startup-complete-time (or bootstrap-startup-complete-time (current-time))))
 (defun bootstrap-enable-magit-diff-edit-hunk () (put 'magit-diff-edit-hunk-commit 'disabled nil))
 (defun bootstrap-enable-nerd-icons-completion () (remove-hook 'minibuffer-setup-hook #'bootstrap-enable-nerd-icons-completion) (nerd-icons-completion-mode 1))
+(defun bootstrap-enable-winner-mode () (remove-hook 'server-after-make-frame-hook #'bootstrap-enable-winner-mode) (remove-hook 'pre-command-hook #'bootstrap-enable-winner-mode) (winner-mode 1))
 (defun bootstrap-schedule-maintenance () (unless noninteractive (sprite-run-batch :run-after 300 :operations bootstrap-package-maintenance)))
 (defun bootstrap-setup-builder () (advice-add 'builder--get-candidates :before #'bootstrap-load-builder-tasks))
 (defun bootstrap-load-builder-tasks (&rest _) (require 'builder-tasks) (advice-remove 'builder--get-candidates #'bootstrap-load-builder-tasks))
-(defun bootstrap-run-startup () (add-to-list 'sprite-startup-operations 'bootstrap-report-startup-timing t) (sprite-batch-startup :delay 0))
-
-(defun bootstrap-package-quickstart ()
-  (when (arch-elpa-refresh-package-quickstart (bootstrap-quickstart-is-stale-p))
-    (setq bootstrap--quickstart-rebuild-needed nil)))
+(defun bootstrap-run-startup ()
+  (unless noninteractive
+    (unless bootstrap--saved-startup-gc
+      (setq bootstrap--saved-startup-gc (cons gc-cons-threshold gc-cons-percentage)))
+    (setq gc-cons-threshold 8000000000000000)
+    (setq gc-cons-percentage 1.0)
+    (run-with-idle-timer 15 nil #'bootstrap--restore-startup-gc))
+  (add-to-list 'sprite-startup-operations 'bootstrap-report-startup-timing t)
+  (sprite-batch-startup :delay 0))
+(defun bootstrap-package-quickstart () (when (arch-elpa-refresh-package-quickstart (bootstrap-quickstart-is-stale-p)) (setq bootstrap--quickstart-rebuild-needed nil)))
 
 (defun bootstrap-quickstart-is-stale-p ()
   (or bootstrap--quickstart-rebuild-needed
