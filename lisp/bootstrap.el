@@ -3,7 +3,7 @@
 ;; Author: tychoish
 ;; Maintainer: tychoish
 ;; Version: 1.0-pre
-;; Package-Requires: ((emacs "24.4"))
+;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: internal maint emacs startup dotemacs config
 ;; Homepage: https://github.com/bootstrap-.eamcs.d
 
@@ -72,6 +72,7 @@
 (defvar sprite-startup-operations)
 (defvar sprite-instance-id)
 (defvar mcpkit-instance-name-function)
+(defvar mcpkit-service-modules)
 (defvar cmdr-opt-in-specs)
 (defvar treesit-auto-langs)
 (defvar agent-shell-quota-refresh-interval)
@@ -153,6 +154,10 @@ upgrades via `elpaish-install-register-upgrade-package'.")
         dired-find-alternate-file))
 
 (setq mcpkit-instance-name-function #'sprite-instance-name)
+(use-package mcpkit
+  :defer t
+  :config
+  (add-to-list 'mcpkit-service-modules 'denote-workflow t))
 (setq cmdr-opt-in-specs '(defaults windows display browser docs buffers))
 
 (setq initial-major-mode 'fundamental-mode)
