@@ -70,6 +70,7 @@
 (defvar sprite-state-desktop-enabled)
 (defvar sprite-state-desktop-deferred)
 (defvar sprite-state-desktop-restore-style)
+(defvar sprite-desktop-eager-count)
 (defvar sprite-state-recentf-enabled)
 (defvar sprite-state-mappings)
 (defvar sprite-startup-operations)
@@ -168,6 +169,7 @@ upgrades via `arch-elpa-register-upgrade-package'.")
 (setq sprite-state-desktop-enabled t)
 (setq sprite-state-desktop-deferred t)
 (setq sprite-state-desktop-restore-style 'staged)
+(setq sprite-desktop-eager-count 1)
 (setq sprite-state-recentf-enabled t)
 (setq sprite-state-enabled-commands
       '(downcase-region

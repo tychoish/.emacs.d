@@ -759,6 +759,7 @@
   (should (< (seq-position (bootstrap-test/startup-functions) 'sprite-state-global-mode)
              (seq-position (bootstrap-test/startup-functions) 'sprite-state-start-desktop)))
   (should sprite-state-recentf-enabled)
+  (should (= sprite-desktop-eager-count 1))
   (should sprite-state-desktop-deferred))
 
 (ert-deftest bootstrap/orgx-uses-lightweight-global-mode ()
