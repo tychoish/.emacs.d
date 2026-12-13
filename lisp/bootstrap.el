@@ -289,7 +289,6 @@ upgrades via `arch-elpa-register-upgrade-package'.")
     bootstrap-default-theme
 
     ;; State paths, primary keymaps, and completion history come next.
-    sprite-state-configure
     (:mode sprite-state-global-mode)
     (:mode cmdr-mode)
     (:mode cmdr-frame-mode)
@@ -305,9 +304,9 @@ upgrades via `arch-elpa-register-upgrade-package'.")
     ;; Note-taking and core integrations precede desktop restoration.
     (:mode orgx-global-mode)
     (:mode global-auto-revert-mode)
+    (:mode minaid-mode)
     sprite-state-start-desktop
     (:mode sprite-mode)
-    (:mode minaid-mode)
     (:mode stax-global-mode)
     bootstrap-setup-builder
     bootstrap-schedule-maintenance

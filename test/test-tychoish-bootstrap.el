@@ -747,9 +747,9 @@
 
 (ert-deftest bootstrap/programming-startup-configures-state-first ()
   "Project consumers see instance paths before Eglox starts."
-  (should (memq 'sprite-state-configure (bootstrap-test/startup-functions)))
+  (should-not (memq 'sprite-state-configure (bootstrap-test/startup-functions)))
   (should (memq 'eglox-global-mode (bootstrap-test/startup-functions)))
-  (should (< (seq-position (bootstrap-test/startup-functions) 'sprite-state-configure)
+  (should (< (seq-position (bootstrap-test/startup-functions) 'sprite-state-global-mode)
              (seq-position (bootstrap-test/startup-functions) 'eglox-global-mode))))
 
 (ert-deftest bootstrap/sprite-state-startup-order ()
@@ -850,10 +850,10 @@
                 (should before)
                 (should after)
                 (should (< before after))))
-            '((sprite-state-configure . sprite-state-global-mode)
-              (sprite-state-global-mode . cmdr-frame-mode)
+            '((sprite-state-global-mode . cmdr-frame-mode)
               (sprite-state-global-mode . cmdr-spec-discover)
               (cmdr-spec-discover . minaid-mode)
+              (minaid-mode . sprite-state-start-desktop)
               (cmdr-mode . sprite-mode)
               (sprite-state-start-desktop . sprite-mode)
               (chex-global-mode . sprite-state-start-desktop)
