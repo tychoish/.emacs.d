@@ -840,7 +840,8 @@
                     load-path)))
     (should (locate-library "dashux")))
   (should (eq (alist-get 'savehist-mode-hook sprite-state-mode-hooks)
-              'dashux-setup-savehist)))
+              'dashux-setup-savehist))
+  (should (fboundp 'dashux-setup-savehist)))
 
 (ert-deftest bootstrap/startup-priorities-and-dependencies ()
   "Initialize early interaction and register dependencies before consumers."
