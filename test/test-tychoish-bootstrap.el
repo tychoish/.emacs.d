@@ -1003,9 +1003,14 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
                    (cadr (assq 'visual-line-mode minor-mode-alist))))))
 
 (ert-deftest bootstrap/delight-auto-revert-mode-hidden ()
-  "auto-revert-mode lighter in minor-mode-alist is nil after delight runs."
+  "auto-revert-mode lighter in minor-mode-alist is nil once the mode first runs.
+hud-modeline applies pending lighters from the mode's own hook rather than
+on file load."
   (bootstrap-test/with-delight-applied
     (require 'autorevert)
+    (with-temp-buffer
+      (auto-revert-mode 1)
+      (auto-revert-mode -1))
     (should (null (cadr (assq 'auto-revert-mode minor-mode-alist))))))
 
 (ert-deftest bootstrap/delight-eldoc-mode-hidden ()
