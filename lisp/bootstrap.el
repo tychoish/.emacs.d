@@ -164,6 +164,22 @@ upgrades via `arch-elpa-register-upgrade-package'.")
     (when (fboundp 'bootstrap-schedule-idle-gc)
       (bootstrap-schedule-idle-gc 8))))
 
+(defun bootstrap-run-startup ()
+  (unless noninteractive
+    (unless bootstrap--saved-startup-gc
+      (setq bootstrap--saved-startup-gc (cons gc-cons-threshold gc-cons-percentage)))
+    (setq gc-cons-threshold 8000000000000000)
+    (setq gc-cons-percentage 1.0)
+    (run-with-idle-timer 15 nil #'bootstrap--restore-startup-gc))
+  (add-to-list 'sprite-startup-operations 'bootstrap-report-startup-timing t)
+  (sprite-batch-startup :delay 0))
+
+(defun bootstrap-quickstart-is-stale-p ()
+  (or bootstrap--quickstart-rebuild-needed
+      (and (file-directory-p package-user-dir)
+            (file-exists-p package-quickstart-file)
+            (file-newer-than-file-p package-user-dir package-quickstart-file))))
+
 (defun bootstrap-report-startup-timing ()
   (bootstrap--restore-startup-gc)
   (let ((startup-time (float-time (time-subtract bootstrap-startup-complete-time before-init-time)))
@@ -186,13 +202,7 @@ upgrades via `arch-elpa-register-upgrade-package'.")
 (setq sprite-state-desktop-restore-style 'staged)
 (setq sprite-desktop-eager-count 1)
 (setq sprite-state-recentf-enabled t)
-(setq sprite-state-enabled-commands
-      '(downcase-region
-        narrow-to-region
-        upcase-region
-        list-timers
-        list-threads
-        dired-find-alternate-file))
+(setq sprite-state-enabled-commands '(downcase-region narrow-to-region upcase-region list-timers list-threads dired-find-alternate-file))
 
 (setq mcpkit-instance-name-function #'sprite-instance-name)
 (setq cmdr-opt-in-specs '(defaults windows display browser docs buffers))
@@ -394,22 +404,7 @@ upgrades via `arch-elpa-register-upgrade-package'.")
 (defun bootstrap-schedule-maintenance () (unless noninteractive (sprite-run-batch :run-after 300 :operations bootstrap-package-maintenance)))
 (defun bootstrap-setup-builder () (advice-add 'builder--get-candidates :before #'bootstrap-load-builder-tasks))
 (defun bootstrap-load-builder-tasks (&rest _) (require 'builder-tasks) (advice-remove 'builder--get-candidates #'bootstrap-load-builder-tasks))
-(defun bootstrap-run-startup ()
-  (unless noninteractive
-    (unless bootstrap--saved-startup-gc
-      (setq bootstrap--saved-startup-gc (cons gc-cons-threshold gc-cons-percentage)))
-    (setq gc-cons-threshold 8000000000000000)
-    (setq gc-cons-percentage 1.0)
-    (run-with-idle-timer 15 nil #'bootstrap--restore-startup-gc))
-  (add-to-list 'sprite-startup-operations 'bootstrap-report-startup-timing t)
-  (sprite-batch-startup :delay 0))
 (defun bootstrap-package-quickstart () (when (arch-elpa-refresh-package-quickstart (bootstrap-quickstart-is-stale-p)) (setq bootstrap--quickstart-rebuild-needed nil)))
-
-(defun bootstrap-quickstart-is-stale-p ()
-  (or bootstrap--quickstart-rebuild-needed
-      (and (file-directory-p package-user-dir)
-            (file-exists-p package-quickstart-file)
-            (file-newer-than-file-p package-user-dir package-quickstart-file))))
 
 (add-hook 'after-init-hook #'bootstrap-setup-custom-file -90)
 (add-hook 'emacs-startup-hook #'bootstrap-startup-mark-complete 97)
@@ -426,7 +421,6 @@ upgrades via `arch-elpa-register-upgrade-package'.")
         '((border-mode-line-active bg-mode-line-active)
           (border-mode-line-inactive bg-mode-line-inactive)
           (message-separator bg-main)))
-
   (modus-themes-select 'modus-operandi))
 
 (provide 'bootstrap)
