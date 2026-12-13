@@ -230,20 +230,20 @@ correctly and reads from the minibuffer using the candidate's command."
                 (ensure-list (alist-get 'cmdr-spec-agent-shell-activate-hook sprite-state-mode-hooks)))))
 
 (ert-deftest tychoish-core/gptel-mcp-session-setup ()
-  "Test that `gptel-mcp-setup-session` configures buffer-local MCPKit tools."
+  "Test that `mcpkit-gptel-setup-session' configures buffer-local MCPKit tools."
   (require 'gptel)
-  (require 'gptel-mcp)
+  (require 'mcpkit-gptel)
   (let ((gptel-tools nil)
         (gptel-use-tools nil)
         (mcpkit-registry nil)
         (gptel--known-tools nil)
-        (gptel-mcp-default-services '(core_test)))
+        (mcpkit-gptel-default-services '(core_test)))
     (mcpkit-define-service 'core_test :description "core test service")
     (mcpkit-register-tool 'core_test_tool 'core_test
       :description "core test tool"
       (identity "test-result"))
     (with-temp-buffer
-      (gptel-mcp-setup-session (current-buffer))
+      (mcpkit-gptel-setup-session (current-buffer))
       (should gptel-use-tools)
       (should (= (length gptel-tools) 1))
       (should (equal (gptel-tool-name (car gptel-tools)) "core_test_tool")))))
