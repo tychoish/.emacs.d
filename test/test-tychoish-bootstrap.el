@@ -6,6 +6,9 @@
 ;;   (ert "^bootstrap/")
 
 (require 'ert)
+(require 'cmdr-ecosystem)
+(require 'cmdr-integrations)
+(require 'cmdr-defaults)
 (add-to-list 'load-path (file-name-directory (or load-file-name buffer-file-name)))
 (require 'test-helper)
 (require 'sprite)
@@ -691,7 +694,7 @@
   "Run appearance and core operations in one startup batch."
   (let ((ops (bootstrap-test/startup-functions)))
     (should (memq 'bootstrap-default-theme ops))
-    (should (memq #'bootstrap-startup-mark-complete emacs-startup-hook))
+    (should (memq #'sprite-startup-mark-complete emacs-startup-hook))
     (should (memq #'bootstrap-setup-custom-file after-init-hook))
     (should (memq 'hud-modeline-mode ops))
     (should (eq 'cmdr-agent-shell-setup
@@ -700,40 +703,17 @@
     (should-not (memq 'agent-shell-quota-mode-line-mode ops))
     (should (= agent-shell-quota-refresh-interval 300))
     (should (equal gptel-cache '(system tool)))
-    (should (memq #'bootstrap-run-startup emacs-startup-hook))
-    (should-not (memq #'bootstrap-run-startup window-setup-hook))
+    (should (memq #'sprite-startup-run emacs-startup-hook))
+    (should-not (memq #'sprite-startup-run window-setup-hook))
     (should-not (memq 'bootstrap-after-first-frame window-setup-hook))))
 
-(ert-deftest bootstrap/startup-schedules-one-batch ()
-  "Schedule the configured startup operations once."
-  (let ((sprite-startup-operations '(other-operation hud-modeline-mode
-                                     personal-operation))
-        received)
-    (cl-letf (((symbol-function 'sprite-batch-startup)
-               (lambda (&rest args) (setq received args))))
-      (bootstrap-run-startup)
-      (should (equal received '(:delay 0)))
-      (should (equal sprite-startup-operations
-                     '(other-operation hud-modeline-mode personal-operation
-                       bootstrap-report-startup-timing))))))
-
-(ert-deftest bootstrap/report-startup-timing-messages ()
-  "Verify `bootstrap-report-startup-timing' formats timing messages."
-  (let ((messages nil)
-        (before-init-time (current-time))
-        (after-init-time (time-add (current-time) 1))
-        (bootstrap-startup-complete-time (time-add (current-time) 2))
-        (bootstrap-end-to-end-time nil)
-        (sprite-instance-id "test-daemon"))
-    (cl-letf (((symbol-function 'message)
-               (lambda (fmt &rest args)
-                 (push (apply #'format fmt args) messages))))
-      (bootstrap-report-startup-timing)
-      (let ((msgs (nreverse messages)))
-        (should (= (length msgs) 3))
-        (should (string-match-p "<test-daemon> init time" (nth 0 msgs)))
-        (should (string-match-p "<test-daemon> user time" (nth 1 msgs)))
-        (should (string-match-p "<test-daemon> wall time" (nth 2 msgs)))))))
+(ert-deftest bootstrap/startup-lifecycle-is-owned-by-sprite ()
+  "Startup batch, GC suspension and timing live in sprite, not bootstrap."
+  (seq-do (lambda (fn) (should-not (fboundp fn)))
+          '(bootstrap-run-startup bootstrap-report-startup-timing
+            bootstrap--restore-startup-gc bootstrap-startup-mark-complete
+            bootstrap-quickstart-is-stale-p bootstrap-package-quickstart))
+  (should-not (boundp 'bootstrap--quickstart-rebuild-needed)))
 
 (ert-deftest bootstrap/fringe-respects-hud-instance ()
   "The HUD has no fringe; other instances keep the default width."
@@ -828,7 +808,7 @@
   (should (memq 'annotated-completing-read-setup-history
                 (ensure-list
                  (alist-get (intern (format "%s-hook" 'sprite-state-global-mode))
-                            sprite-state-mode-hooks))))
+                            (cmdr-spec-hooks (cmdr-spec-get 'sprite))))))
   (should-not (assq 'sprite-state-mode-global-mode-hook sprite-state-mode-hooks)))
 
 (ert-deftest bootstrap/savehist-dashux-dependency-is-installed ()
@@ -839,7 +819,7 @@
                            (string-match-p "/src/dashux/?\\'" directory)))
                     load-path)))
     (should (locate-library "dashux")))
-  (should (eq (alist-get 'savehist-mode-hook sprite-state-mode-hooks)
+  (should (eq (alist-get 'savehist-mode-hook (cmdr-spec-hooks (cmdr-spec-get 'dashux)))
               'dashux-setup-savehist))
   (should (fboundp 'dashux-setup-savehist)))
 
@@ -861,7 +841,7 @@
               (chex-global-mode . sprite-state-start-desktop)
               (eglox-global-mode . sprite-state-start-desktop)))
     (should-not (memq 'nerd-icons-completion-mode ops))
-    (should-not (memq 'bootstrap-package-quickstart ops))
+    (should-not (memq 'arch-elpa-refresh-package-quickstart ops))
     (should-not (memq 'bootstrap-register-packages ops))
     (should-not (memq 'mcpkit-init-services ops))
     (should-not (memq 'mcpkit-agent-shell-mode ops))
@@ -874,43 +854,15 @@
     (should-not (memq 'telegax-global-mode ops))
     (should (< (seq-position bootstrap-package-maintenance 'bootstrap-register-packages)
                (seq-position bootstrap-package-maintenance 'bootstrap-ensure-packages-installed)))
-    (should (memq 'bootstrap-package-quickstart bootstrap-package-maintenance))))
-
-(ert-deftest bootstrap/nerd-icons-completion-deferred-to-minibuffer ()
-  "Ensure `nerd-icons-completion-mode' is registered on `minibuffer-setup-hook' and self-removes."
-  (should (eq (alist-get 'minibuffer-setup-hook sprite-state-mode-hooks)
-              'bootstrap-enable-nerd-icons-completion))
-  (let ((minibuffer-setup-hook '(bootstrap-enable-nerd-icons-completion))
-        (called nil))
-    (cl-letf (((symbol-function 'nerd-icons-completion-mode)
-               (lambda (arg) (setq called arg))))
-      (bootstrap-enable-nerd-icons-completion)
-      (should (equal called 1))
-      (should-not (memq #'bootstrap-enable-nerd-icons-completion minibuffer-setup-hook)))))
-
-(ert-deftest bootstrap/winner-mode-deferred-and-self-removes ()
-  "Ensure `winner-mode' is deferred via `sprite-state-mode-hooks' and self-removes."
-  (should-not (memq 'winner-mode (bootstrap-test/startup-functions)))
-  (let ((expected-hook (if (daemonp) 'server-after-make-frame-hook 'pre-command-hook)))
-    (should (eq (alist-get expected-hook sprite-state-mode-hooks)
-                'bootstrap-enable-winner-mode)))
-  (let ((server-after-make-frame-hook '(bootstrap-enable-winner-mode))
-        (pre-command-hook '(bootstrap-enable-winner-mode))
-        (called nil))
-    (cl-letf (((symbol-function 'winner-mode)
-               (lambda (arg) (setq called arg))))
-      (bootstrap-enable-winner-mode)
-      (should (equal called 1))
-      (should-not (memq #'bootstrap-enable-winner-mode server-after-make-frame-hook))
-      (should-not (memq #'bootstrap-enable-winner-mode pre-command-hook)))))
+    (should (memq 'arch-elpa-refresh-package-quickstart bootstrap-package-maintenance))))
 
 (ert-deftest bootstrap/deferred-builder-and-agent-shell-integrations ()
   "Defer task and queue loading until their respective features are used."
   (let ((ops (bootstrap-test/startup-functions)))
     (should-not (memq 'bootstrap-require-builder-tasks ops))
     (should-not (memq 'agent-shell-queue-global-mode ops)))
-  (should (equal (alist-get 'cmdr-spec-agent-shell-activate-hook sprite-state-mode-hooks)
-                 '(mcpkit-agent-shell-mode mcpkit-init-services)))
+  (should (equal (cmdr-spec-activate-hook (cmdr-spec-get 'agent-shell))
+                 '(cmdr-agent-shell-queue-setup cmdr-agent-shell-mcpkit-setup)))
   (should (memq 'cmdr-mail-setup (cmdr-spec-activate-hook (cmdr-spec-get 'mail))))
   (should-not (alist-get 'cmdr-spec-mailx-activate-hook sprite-state-mode-hooks))
   (let (loaded removed)
@@ -935,11 +887,11 @@
       (should (equal treesit-auto-langs '(go rust))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-(ert-deftest bootstrap/show-whitespace-mode-enabled-from-editing-hooks ()
+(ert-deftest bootstrap/overmark-enabled-from-editing-hooks ()
   "Enable the global mode lazily from the first prog or text buffer."
   (seq-do (lambda (hook)
-            (should (memq 'overmark-global-mode
-                          (ensure-list (alist-get hook sprite-state-mode-hooks)))))
+            (should (eq (alist-get hook (cmdr-spec-hooks (cmdr-spec-get 'overmark)))
+                        'overmark-global-mode)))
           '(prog-mode-hook text-mode-hook))
   (should-not (memq 'overmark-global-mode (bootstrap-test/startup-functions))))
 
@@ -1187,10 +1139,8 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
 
 (ert-deftest bootstrap/deferred-mcp-operation-runs-on-agent-shell-activation ()
   "The MCP initializer and bridge are deferred to agent-shell activation."
-  (should (memq 'mcpkit-init-services
-                (ensure-list (alist-get 'cmdr-spec-agent-shell-activate-hook sprite-state-mode-hooks))))
-  (should (memq 'mcpkit-agent-shell-mode
-                (ensure-list (alist-get 'cmdr-spec-agent-shell-activate-hook sprite-state-mode-hooks)))))
+  (should (memq 'cmdr-agent-shell-mcpkit-setup
+                (cmdr-spec-activate-hook (cmdr-spec-get 'agent-shell)))))
 
 (ert-deftest bootstrap/post-late-startup-runs-package-operations-in-order ()
   "Maintenance runs package operations in order from an idle timer."
@@ -1208,8 +1158,8 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
                (lambda (&rest args)
                  (should (plist-get args :async))
                  (push 'install order)))
-              ((symbol-function 'bootstrap-package-quickstart)
-               (lambda () (push 'refresh order)))
+              ((symbol-function 'arch-elpa-refresh-package-quickstart)
+               (lambda (&optional _) (push 'refresh order)))
               ((symbol-function 'builder-emacs-conf-native-compile-all)
                (lambda () (push 'compile order))))
       (bootstrap-schedule-maintenance)
@@ -1316,21 +1266,6 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
         (should (arch-elpa-package-quickstart-stale-p))
       (when (file-exists-p tmp-el) (delete-file tmp-el)))))
 
-(ert-deftest bootstrap/startup-refreshes-quickstart-only-when-stale ()
-  "Startup checks freshness before refreshing the quickstart."
-  (require 'package)
-  (let ((stale nil)
-        (refreshes 0))
-    (cl-letf (((symbol-function 'arch-elpa-refresh-package-quickstart)
-               (lambda (&optional force)
-                 (when (or force stale)
-                   (setq refreshes (1+ refreshes))))))
-      (bootstrap-package-quickstart)
-      (should (= refreshes 0))
-      (setq stale t)
-      (bootstrap-package-quickstart)
-      (should (= refreshes 1)))))
-
 (ert-deftest bootstrap/initialize-packages-loads-elc-when-present ()
   "Load precompiled quickstart .elc directly without activation or installs."
   (let* ((tmp-base (make-temp-file "test-qs-" nil ".el"))
@@ -1359,7 +1294,7 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
   (let* ((source (make-temp-file "test-qs-" nil ".el"))
          (compiled (concat (file-name-sans-extension source) ".elc"))
          (package-quickstart-file source)
-         (bootstrap--quickstart-rebuild-needed nil)
+         (arch-elpa-quickstart-rebuild-needed nil)
          (loaded nil))
     (unwind-protect
         (progn
@@ -1371,32 +1306,15 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
                        (setq loaded file) t)))
             (bootstrap-initialize-packages)
             (should (equal loaded (file-name-sans-extension source)))
-            (should-not bootstrap--quickstart-rebuild-needed)
+            (should-not arch-elpa-quickstart-rebuild-needed)
             (should (arch-elpa-package-quickstart-stale-p))))
       (delete-file source)
       (delete-file compiled))))
 
-(ert-deftest bootstrap/quickstart-refresh-detects-package-removal ()
-  "A newer package directory forces regeneration after removal."
-  (let* ((directory (make-temp-file "test-packages-" t))
-         (package-user-dir directory)
-         (package-quickstart-file (make-temp-file "test-qs-" nil ".el"))
-         (bootstrap--quickstart-rebuild-needed nil)
-         (force nil))
-    (unwind-protect
-        (progn
-          (set-file-times package-quickstart-file (seconds-to-time 100))
-          (cl-letf (((symbol-function 'arch-elpa-refresh-package-quickstart)
-                     (lambda (&optional arg) (setq force arg))))
-            (bootstrap-package-quickstart)
-            (should force)))
-      (delete-directory directory t)
-      (delete-file package-quickstart-file))))
-
 (ert-deftest bootstrap/quickstart-load-error-activates-packages ()
   "A broken quickstart is not retried and requests a rebuild."
   (let ((package-quickstart-file (make-temp-file "test-qs-" nil ".el"))
-        (bootstrap--quickstart-rebuild-needed nil)
+        (arch-elpa-quickstart-rebuild-needed nil)
         (activated nil))
     (unwind-protect
         (cl-letf (((symbol-function 'load) (lambda (&rest _) (error "broken")))
@@ -1408,7 +1326,7 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
                      (setq activated t))))
           (bootstrap-initialize-packages)
           (should activated)
-          (should bootstrap--quickstart-rebuild-needed))
+          (should arch-elpa-quickstart-rebuild-needed))
       (delete-file package-quickstart-file))))
 
 (ert-deftest bootstrap/quickstart-load-error-does-not-retry ()
@@ -1416,7 +1334,7 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
   (require 'package)
   (let ((package-quickstart-file (make-temp-file "test-qs-" nil ".el"))
         (package-activated-list nil)
-        (bootstrap--quickstart-rebuild-needed nil)
+        (arch-elpa-quickstart-rebuild-needed nil)
         (loads 0)
         (activations 0))
     (unwind-protect
@@ -1428,14 +1346,6 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
           (should (= loads 1))
           (should (= activations 1)))
       (delete-file package-quickstart-file))))
-
-(ert-deftest bootstrap/quickstart-failed-refresh-retains-rebuild-request ()
-  "Retry a forced rebuild after the refresh signals an error."
-  (let ((bootstrap--quickstart-rebuild-needed t))
-    (cl-letf (((symbol-function 'arch-elpa-refresh-package-quickstart)
-               (lambda (&optional _) (error "refresh failed"))))
-      (should-error (bootstrap-package-quickstart))
-      (should bootstrap--quickstart-rebuild-needed))))
 
 (ert-deftest bootstrap/initialize-packages-loads-el-when-present ()
   "Load source quickstart .el directly when .elc is absent."

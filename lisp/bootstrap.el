@@ -37,35 +37,21 @@
 (require 'map)
 (require 'subr-x)
 
-(autoload 'treesit-auto-mode "treesit-auto")
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Forward Declarations
 
-(declare-function package-activate-all "package")
-(declare-function package-installed-p "package")
-(declare-function package-install "package")
-(declare-function package-refresh-contents "package")
-(declare-function sprite-batch-startup "sprite-batch")
 (declare-function sprite-run-batch "sprite-batch")
+(declare-function sprite-startup-mark-complete "sprite-batch")
+(declare-function sprite-startup-run "sprite-batch" (&rest args))
 (declare-function sprite-state-path "sprite")
-(declare-function sprite-state-configure "sprite-state")
 (declare-function sprite-instance-name "sprite")
 (declare-function arch-elpa-install-packages "arch-elpa-bootstrap")
-(declare-function arch-elpa-refresh-package-quickstart "arch-elpa-bootstrap")
-(declare-function cmdr-spec-discover "cmdr-spec")
-(declare-function arch-elpa-register-packages "arch-elpa-bootstrap" (&rest pkgs))
 (declare-function arch-elpa-register-groups "arch-elpa-bootstrap" (groups))
-(declare-function nerd-icons-completion-mode "nerd-icons-completion")
 (declare-function modus-themes-select "modus-themes")
-(declare-function winner-mode "winner")
-(declare-function bootstrap-schedule-idle-gc "early-init")
 
 ;; Dynamic variables configured here or populated by other packages
-(defvar package-quickstart-file)
+(defvar arch-elpa-quickstart-rebuild-needed)
 (defvar package-quickstart)
-(defvar package-user-dir)
-(defvar package-archive-contents)
 (defvar sprite-state-enabled-commands)
 (defvar sprite-state-locks-enabled)
 (defvar sprite-state-auto-save-enabled)
@@ -101,12 +87,6 @@
 (defvar modus-themes-deuteranopia)
 (defvar modus-themes-common-palette-overrides)
 
-(defvar bootstrap-startup-complete-time nil
-  "Timestamp when startup finished.")
-
-(defvar bootstrap-end-to-end-time nil
-  "Timestamp when all startup completed.")
-
 (defvar bootstrap-package-maintenance nil
   "Operations run after startup for package maintenance.")
 
@@ -117,9 +97,10 @@ upgrades via `arch-elpa-register-upgrade-package'.")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Package Bootstrap
-
-(defvar bootstrap--quickstart-rebuild-needed nil
-  "Non-nil when a failed quickstart load requires a forced rebuild.")
+;;
+;; Only what must run before any package is active lives here.  Quickstart
+;; freshness belongs to `arch-elpa-bootstrap'; the startup batch, GC
+;; suspension and timing report belong to `sprite-batch'.
 
 (defun bootstrap-initialize-packages ()
   "Initialize packages from quickstart file, or perform cold bootstrap."
@@ -127,7 +108,8 @@ upgrades via `arch-elpa-register-upgrade-package'.")
               (let ((load-prefer-newer nil))
                 (load (file-name-sans-extension package-quickstart-file) t t))
             (error
-             (setq bootstrap--quickstart-rebuild-needed t)
+             ;; `arch-elpa-bootstrap' is not loaded yet; its `defvar' keeps this.
+             (setq arch-elpa-quickstart-rebuild-needed t)
              (let ((package-quickstart nil)
                    (package-quickstart-file
                     (make-temp-name (expand-file-name "emacs-pkg-" temporary-file-directory))))
@@ -142,54 +124,6 @@ upgrades via `arch-elpa-register-upgrade-package'.")
       (require 'arch-elpa-bootstrap))
     (bootstrap-register-packages)
     (arch-elpa-install-packages :sync t)))
-
-(defun bootstrap-load-user-local-config ()
-  "Load all .el files in PATH."
-  (let ((path (expand-file-name "user" user-emacs-directory)))
-    (add-to-list 'load-path path)
-
-    (dolist (file (directory-files path :full "\\.el$") nil)
-      (let ((name (file-name-sans-extension (file-name-nondirectory file))))
-	(require (intern name))))))
-
-(defvar bootstrap--saved-startup-gc nil
-  "Saved `(GC-CONS-THRESHOLD . GC-CONS-PERCENTAGE)' during startup batch.")
-
-(defun bootstrap--restore-startup-gc ()
-  "Restore GC parameters saved when the startup batch began."
-  (when bootstrap--saved-startup-gc
-    (setq gc-cons-threshold (car bootstrap--saved-startup-gc))
-    (setq gc-cons-percentage (cdr bootstrap--saved-startup-gc))
-    (setq bootstrap--saved-startup-gc nil)
-    (when (fboundp 'bootstrap-schedule-idle-gc)
-      (bootstrap-schedule-idle-gc 8))))
-
-(defun bootstrap-run-startup ()
-  (unless noninteractive
-    (unless bootstrap--saved-startup-gc
-      (setq bootstrap--saved-startup-gc (cons gc-cons-threshold gc-cons-percentage)))
-    (setq gc-cons-threshold 8000000000000000)
-    (setq gc-cons-percentage 1.0)
-    (run-with-idle-timer 15 nil #'bootstrap--restore-startup-gc))
-  (add-to-list 'sprite-startup-operations 'bootstrap-report-startup-timing t)
-  (sprite-batch-startup :delay 0))
-
-(defun bootstrap-quickstart-is-stale-p ()
-  (or bootstrap--quickstart-rebuild-needed
-      (and (file-directory-p package-user-dir)
-            (file-exists-p package-quickstart-file)
-            (file-newer-than-file-p package-user-dir package-quickstart-file))))
-
-(defun bootstrap-report-startup-timing ()
-  (bootstrap--restore-startup-gc)
-  (let ((startup-time (float-time (time-subtract bootstrap-startup-complete-time before-init-time)))
-	(init-time (float-time (time-subtract after-init-time before-init-time)))
-	(wall-time (float-time (setq bootstrap-end-to-end-time (or bootstrap-end-to-end-time
-                                                                   (time-since before-init-time)))))
-        (inhibit-message t))
-    (message "[emacs]: <%s> init time %s" sprite-instance-id init-time)
-    (message "[emacs]: <%s> user time %s" sprite-instance-id startup-time)
-    (message "[emacs]: <%s> wall time %s" sprite-instance-id wall-time)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; init configuration
@@ -292,27 +226,6 @@ upgrades via `arch-elpa-register-upgrade-package'.")
         (projectile-known-projects-file . "projectile-bookmarks.eld")
         (projectile-frecency-file . "projectile-frecency.eld")))
 
-(setq sprite-state-mode-hooks
-      `((minibuffer-setup-hook . bootstrap-enable-nerd-icons-completion)
-        (,(if (daemonp) 'server-after-make-frame-hook 'pre-command-hook)
-         . bootstrap-enable-winner-mode)
-        (LaTeX-mode-hook . (turn-on-reftex visual-line-mode turn-off-auto-fill))
-        (prog-mode-hook . (overmark-global-mode treesit-auto-mode))
-        (text-mode-hook . (overmark-global-mode))
-        (savehist-mode-hook . dashux-setup-savehist)
-        (org-mode-hook . (orgx-fill-guard-mode aggressive-fill-paragraph-mode))
-        (markdown-mode-hook . (orgx-fill-guard-mode aggressive-fill-paragraph-mode))
-        (agent-shell-mode-hook . agent-shell-bold-input-setup)
-        (arch-elpa-after-package-install-hook . cmdr-spec-discover)
-        (sprite-state-global-mode-hook . annotated-completing-read-setup-history)
-        (sprite-state-reload-hook . cmdr-spec-discover)
-        (cmdr-frame-mode-hook . (bootstrap-set-up-fringe-mode xterm-mouse-mode))
-        (hud-modeline-mode-hook . (column-number-mode))
-        (erc-mode-hook . bootstrap-require-tracking)
-        (magit-mode-hook . bootstrap-enable-magit-diff-edit-hunk)
-        (cmdr-spec-agent-shell-activate-hook . (mcpkit-agent-shell-mode mcpkit-init-services))
-        (cmdr-spec-gptel-activate-hook . mcpkit-gptel-mode)))
-
 (setq sprite-state-auto-mode-alist
       '(("\\.xml\\'" . nxml-mode)
         ("\\.rst\\'" . rst-mode)
@@ -334,7 +247,8 @@ upgrades via `arch-elpa-register-upgrade-package'.")
 
 (setq sprite-startup-operations
   '(;; Appearance is configured before the rest of the startup batch.
-    bootstrap-default-theme
+    (:op bootstrap-default-theme)
+    (:op bootstrap-set-up-fringe-mode)
 
     ;; State paths, primary keymaps, and completion history come next.
     (:mode sprite-state-global-mode)
@@ -352,17 +266,17 @@ upgrades via `arch-elpa-register-upgrade-package'.")
     (:mode orgx-global-mode)
     (:mode global-auto-revert-mode)
     (:mode minaid-mode)
-    sprite-state-start-desktop
+    (:op sprite-state-start-desktop)
     (:mode sprite-mode)
     (:mode stax-global-mode)
-    bootstrap-setup-builder
-    bootstrap-schedule-maintenance
+    (:op bootstrap-setup-builder)
+    (:op bootstrap-schedule-maintenance)
     (:mode hud-modeline-mode)))
 
 (setq bootstrap-package-maintenance
       '(bootstrap-register-packages
         bootstrap-ensure-packages-installed
-        bootstrap-package-quickstart
+        arch-elpa-refresh-package-quickstart
         sprite-state-reload
         builder-emacs-conf-native-compile-all))
 
@@ -390,25 +304,18 @@ upgrades via `arch-elpa-register-upgrade-package'.")
         (install-handlers . (yaml-pro pkgbuild-mode protobuf-mode cov undercover ninja-mode))
         (install . (aggressive-fill-paragraph))))
 
-(defun bootstrap-require-tracking () (require 'tracking))
 (defun bootstrap-treesit-auto () (require 'treesit-auto) (setq treesit-auto-langs (delete 'yaml treesit-auto-langs)))
 (defun bootstrap-setup-custom-file () (setq custom-file (sprite-state-path "custom.el")))
 (defun bootstrap-ensure-packages-installed () (arch-elpa-install-packages :async t))
 (defun bootstrap-register-packages () (arch-elpa-register-groups bootstrap-packages))
-(defun agent-shell-bold-input-setup () (face-remap-add-relative 'comint-highlight-input :weight 'bold))
 (defun bootstrap-set-up-fringe-mode () (set-fringe-mode (if (equal sprite-instance-id "hud") 0 '(4 . 4))))
-(defun bootstrap-startup-mark-complete () (setq bootstrap-startup-complete-time (or bootstrap-startup-complete-time (current-time))))
-(defun bootstrap-enable-magit-diff-edit-hunk () (put 'magit-diff-edit-hunk-commit 'disabled nil))
-(defun bootstrap-enable-nerd-icons-completion () (remove-hook 'minibuffer-setup-hook #'bootstrap-enable-nerd-icons-completion) (nerd-icons-completion-mode 1))
-(defun bootstrap-enable-winner-mode () (remove-hook 'server-after-make-frame-hook #'bootstrap-enable-winner-mode) (remove-hook 'pre-command-hook #'bootstrap-enable-winner-mode) (winner-mode 1))
 (defun bootstrap-schedule-maintenance () (unless noninteractive (sprite-run-batch :run-after 300 :operations bootstrap-package-maintenance)))
 (defun bootstrap-setup-builder () (advice-add 'builder--get-candidates :before #'bootstrap-load-builder-tasks))
 (defun bootstrap-load-builder-tasks (&rest _) (require 'builder-tasks) (advice-remove 'builder--get-candidates #'bootstrap-load-builder-tasks))
-(defun bootstrap-package-quickstart () (when (arch-elpa-refresh-package-quickstart (bootstrap-quickstart-is-stale-p)) (setq bootstrap--quickstart-rebuild-needed nil)))
 
 (add-hook 'after-init-hook #'bootstrap-setup-custom-file -90)
-(add-hook 'emacs-startup-hook #'bootstrap-startup-mark-complete 97)
-(add-hook 'emacs-startup-hook #'bootstrap-run-startup 98)
+(add-hook 'emacs-startup-hook #'sprite-startup-mark-complete 97)
+(add-hook 'emacs-startup-hook #'sprite-startup-run 98)
 (add-to-list 'major-mode-remap-alist '(yaml-ts-mode . yaml-mode))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

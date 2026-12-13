@@ -15,7 +15,7 @@
 (defvar server-use-tcp)
 
 (declare-function bootstrap-initialize-packages "bootstrap")
-(declare-function bootstrap-load-user-local-config "bootstrap")
+(declare-function sprite-state-load-site-conf-from-directory "sprite-state")
 (declare-function builder-org-babel-execute-file "builder-tasks")
 (declare-function builder-org-babel-execute-directory "builder-tasks")
 
@@ -77,7 +77,7 @@
 
    ;; load the user/*.el files
    (with-slow-op-timer "<init> [user] loaded user files"
-     (bootstrap-load-user-local-config))))
+     (sprite-state-load-site-conf-from-directory))))
 
 (provide 'init)
 ;;; init.el ends here

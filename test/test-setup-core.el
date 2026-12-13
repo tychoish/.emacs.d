@@ -6,6 +6,9 @@
 ;;   (ert "^tychoish-core/")
 
 (require 'ert)
+(require 'cmdr-ecosystem)
+(require 'cmdr-integrations)
+(require 'cmdr-defaults)
 (add-to-list 'load-path (file-name-directory (or load-file-name buffer-file-name)))
 (require 'test-helper)
 (require 'cl-lib)
@@ -226,8 +229,8 @@ correctly and reads from the minibuffer using the candidate's command."
 (ert-deftest tychoish-core/agent-shell-mcpkit-bridge-startup ()
   "Agent shell activation hook enables the MCPKit bridge."
   (require 'bootstrap)
-  (should (memq 'mcpkit-agent-shell-mode
-                (ensure-list (alist-get 'cmdr-spec-agent-shell-activate-hook sprite-state-mode-hooks)))))
+  (should (memq 'cmdr-agent-shell-mcpkit-setup
+                (cmdr-spec-activate-hook (cmdr-spec-get 'agent-shell)))))
 
 (ert-deftest tychoish-core/gptel-mcp-session-setup ()
   "Test that `mcpkit-gptel-setup-session' configures buffer-local MCPKit tools."

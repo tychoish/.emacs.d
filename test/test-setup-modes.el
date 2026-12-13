@@ -1,6 +1,9 @@
 ;;; test-setup-modes.el --- Tests for setup-modes.el -*- lexical-binding: t; no-byte-compile: t; -*-
 
 (require 'ert)
+(require 'cmdr-ecosystem)
+(require 'cmdr-integrations)
+(require 'cmdr-defaults)
 (require 'seq)
 (require 'sprite-state)
 (require 'cmdr-ecosystem)
@@ -19,11 +22,12 @@
   (should (eq (cdr (assoc "\\.rst\\'" sprite-state-auto-mode-alist)) 'rst-mode))
   (should (eq (alist-get 'dired-mode-hook (cmdr-spec-hooks (cmdr-spec-get 'dired-icons)))
               'nerd-icons-dired-mode))
-  (should (eq (cdr (assq 'minibuffer-setup-hook sprite-state-mode-hooks)) 'bootstrap-enable-nerd-icons-completion))
+  (should (eq (alist-get 'minibuffer-setup-hook (cmdr-spec-hooks (cmdr-spec-get 'nerd-icons-completion)))
+              'cmdr-nerd-icons-completion-setup))
   (should (eq (alist-get 'sqlite-mode-hook (cmdr-spec-hooks (cmdr-spec-get 'sqlite-extras)))
               'sqlite-extras-minor-mode))
-  (should (equal (cdr (assq 'LaTeX-mode-hook sprite-state-mode-hooks))
-                 '(turn-on-reftex visual-line-mode turn-off-auto-fill))))
+  (should (eq (alist-get 'LaTeX-mode-hook (cmdr-spec-hooks (cmdr-spec-get 'latex)))
+              'cmdr-latex-setup)))
 
 (ert-deftest setup-modes/registration-preserves-existing-entries ()
   "Ensure registration functions merge without overriding unrelated entries."
