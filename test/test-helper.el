@@ -29,7 +29,7 @@
               (load af t t)))))))
   (let ((src-dir (expand-file-name "~/src")))
     (when (file-directory-p src-dir)
-      (dolist (pkg '("elpaish/pkg" "sprite" "mcpkit.el" "hud-modeline" "agent-shell-queue"))
+      (dolist (pkg '("arch.el" "elpaish/pkg" "sprite" "mcpkit.el" "hud-modeline" "agent-shell-queue"))
         (let ((dir (file-name-concat src-dir pkg)))
           (when (file-directory-p dir)
             (add-to-list 'load-path dir)))))))

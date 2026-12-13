@@ -13,7 +13,7 @@
 (require 'cl-lib)
 (require 'bootstrap)
 (require 'eglox-project)
-(require 'elpaish-install)
+(require 'arch-elpa-bootstrap)
 (require 'cmdr-ecosystem)
 (require 'cmdr-integrations)
 
@@ -1186,7 +1186,7 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
                  (push fn timers)
                  fn))
               ((symbol-function 'cancel-timer) #'ignore)
-              ((symbol-function 'elpaish-install-packages)
+              ((symbol-function 'arch-elpa-install-packages)
                (lambda (&rest args)
                  (should (plist-get args :async))
                  (push 'install order)))
@@ -1240,7 +1240,7 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
         (setq bootstrap--gc-idle-timer nil)))))
 
 (ert-deftest bootstrap/optimize-quickstart-transforms-correctly ()
-  "Test that elpaish-install-optimize-quickstart-file streamlines quickstart contents."
+  "Test that arch-elpa-optimize-quickstart-file streamlines quickstart contents."
   (let ((tmp-file (make-temp-file "test-quickstart-" nil ".el")))
     (unwind-protect
         (progn
@@ -1251,7 +1251,7 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
             (insert "  (register-definition-prefixes \"pkg\" '(\"pkg-\" \"pkg/\"))\n")
             (insert "  (autoload 'pkg-fn \"pkg\" \"This is a docstring\" t)\n")
             (insert "  (provide 'pkg-autoloads)\n)\n\x0c\n"))
-          (elpaish-install-optimize-quickstart-file tmp-file)
+          (arch-elpa-optimize-quickstart-file tmp-file)
           (with-temp-buffer
             (insert-file-contents tmp-file)
             (let ((content (buffer-string)))
@@ -1280,7 +1280,7 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
     (unwind-protect
         (progn
           (with-temp-file file (insert ";;; -*- lexical-binding: t; -*-\n(\n"))
-          (elpaish-install--package-quickstart-refresh-optimize
+          (arch-elpa--package-quickstart-refresh-optimize
            (lambda () (byte-compile-file file)))
           (when-let* ((buffer (get-buffer byte-compile-log-buffer)))
             (with-current-buffer buffer
@@ -1291,11 +1291,11 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
 
 (ert-deftest bootstrap/package-quickstart-stale-p-detects-missing-elc ()
   "Test that stale-p returns non-nil when the .elc file is missing."
-  (require 'elpaish-install)
+  (require 'arch-elpa-bootstrap)
   (let* ((tmp-el (make-temp-file "test-qs-" nil ".el"))
          (package-quickstart-file tmp-el))
     (unwind-protect
-        (should (elpaish-install-package-quickstart-stale-p))
+        (should (arch-elpa-package-quickstart-stale-p))
       (when (file-exists-p tmp-el) (delete-file tmp-el)))))
 
 (ert-deftest bootstrap/startup-refreshes-quickstart-only-when-stale ()
@@ -1303,7 +1303,7 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
   (require 'package)
   (let ((stale nil)
         (refreshes 0))
-    (cl-letf (((symbol-function 'elpaish-install-refresh-package-quickstart)
+    (cl-letf (((symbol-function 'arch-elpa-refresh-package-quickstart)
                (lambda (&optional force)
                  (when (or force stale)
                    (setq refreshes (1+ refreshes))))))
@@ -1329,8 +1329,8 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
                      t))
                   ((symbol-function 'package-activate-all)
                    (lambda () (ert-fail "package-activate-all should not be called")))
-                  ((symbol-function 'elpaish-install-packages)
-                   (lambda (&rest _) (ert-fail "elpaish-install-packages should not be called"))))
+                  ((symbol-function 'arch-elpa-install-packages)
+                   (lambda (&rest _) (ert-fail "arch-elpa-install-packages should not be called"))))
           (bootstrap-initialize-packages)
           (should (equal loaded (list (file-name-sans-extension tmp-base)))))
       (when (file-exists-p tmp-base) (delete-file tmp-base))
@@ -1354,7 +1354,7 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
             (bootstrap-initialize-packages)
             (should (equal loaded (file-name-sans-extension source)))
             (should-not bootstrap--quickstart-rebuild-needed)
-            (should (elpaish-install-package-quickstart-stale-p))))
+            (should (arch-elpa-package-quickstart-stale-p))))
       (delete-file source)
       (delete-file compiled))))
 
@@ -1368,7 +1368,7 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
     (unwind-protect
         (progn
           (set-file-times package-quickstart-file (seconds-to-time 100))
-          (cl-letf (((symbol-function 'elpaish-install-refresh-package-quickstart)
+          (cl-letf (((symbol-function 'arch-elpa-refresh-package-quickstart)
                      (lambda (&optional arg) (setq force arg))))
             (bootstrap-package-quickstart)
             (should force)))
@@ -1414,7 +1414,7 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
 (ert-deftest bootstrap/quickstart-failed-refresh-retains-rebuild-request ()
   "Retry a forced rebuild after the refresh signals an error."
   (let ((bootstrap--quickstart-rebuild-needed t))
-    (cl-letf (((symbol-function 'elpaish-install-refresh-package-quickstart)
+    (cl-letf (((symbol-function 'arch-elpa-refresh-package-quickstart)
                (lambda (&optional _) (error "refresh failed"))))
       (should-error (bootstrap-package-quickstart))
       (should bootstrap--quickstart-rebuild-needed))))
@@ -1431,8 +1431,8 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
                      t))
                   ((symbol-function 'package-activate-all)
                    (lambda () (ert-fail "package-activate-all should not be called")))
-                  ((symbol-function 'elpaish-install-packages)
-                   (lambda (&rest _) (ert-fail "elpaish-install-packages should not be called"))))
+                  ((symbol-function 'arch-elpa-install-packages)
+                   (lambda (&rest _) (ert-fail "arch-elpa-install-packages should not be called"))))
           (bootstrap-initialize-packages)
           (should (equal loaded (list (file-name-sans-extension tmp-el)))))
       (when (file-exists-p tmp-el) (delete-file tmp-el)))))
@@ -1446,11 +1446,11 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
     (cl-letf (((symbol-function 'package-activate-all)
                (lambda () (setq activated t)))
               ((symbol-function 'package-installed-p)
-               (lambda (pkg) (eq pkg 'elpaish)))
-              ((symbol-function 'elpaish-install-packages)
+               (lambda (pkg) (eq pkg 'arch)))
+              ((symbol-function 'arch-elpa-install-packages)
                (lambda (&rest args) (setq installed args)))
               ((symbol-function 'package-install)
-               (lambda (&rest args) (ert-fail "package-install should not be called"))))
+               (lambda (&rest _args) (ert-fail "package-install should not be called"))))
       (bootstrap-initialize-packages)
       (should activated)
       (should (equal installed '(:sync t))))))
@@ -1459,24 +1459,30 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
   "Cold start without quickstart and without populated elpa installs packages."
   (let* ((tmp-qs (make-temp-name (expand-file-name "test-qs-none-" temporary-file-directory)))
          (package-quickstart-file tmp-qs)
+         (package-archive-contents nil)
          (events nil)
          (installed-pkgs nil))
     (cl-letf (((symbol-function 'package-activate-all)
                (lambda () (push 'activate-all events)))
               ((symbol-function 'package-installed-p)
                (lambda (pkg) (memq pkg installed-pkgs)))
+              ((symbol-function 'package-refresh-contents)
+               (lambda ()
+                 (push 'refresh-contents events)
+                 (setq package-archive-contents '((arch . t)))))
               ((symbol-function 'package-install)
                (lambda (pkg)
                  (push `(package-install ,pkg) events)
                  (push pkg installed-pkgs)))
-              ((symbol-function 'elpaish-install-packages)
+              ((symbol-function 'arch-elpa-install-packages)
                (lambda (&rest args)
-                 (push `(elpaish-install-packages ,@args) events))))
+                 (push `(arch-elpa-install-packages ,@args) events))))
       (bootstrap-initialize-packages)
       (should (equal (reverse events)
                      '(activate-all
-                       (package-install elpaish)
-                       (elpaish-install-packages :sync t)))))))
+                       refresh-contents
+                       (package-install arch)
+                       (arch-elpa-install-packages :sync t)))))))
 
 (ert-deftest bootstrap/set-frame-font-interactive-uses-annotated-completing-read ()
   "Interactively calling `set-frame-font' uses `annotated-completing-read-font-name'."

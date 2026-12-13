@@ -3,7 +3,7 @@
 ;; Author: tychoish
 ;; Maintainer: tychoish
 ;; Version: 1.0-pre
-;; Package-Requires: ((emacs "29.1"))
+;; Package-Requires: ((emacs "24.4"))
 ;; Keywords: internal maint emacs startup dotemacs config
 ;; Homepage: https://github.com/bootstrap-.eamcs.d
 
@@ -45,22 +45,24 @@
 (declare-function package-activate-all "package")
 (declare-function package-installed-p "package")
 (declare-function package-install "package")
+(declare-function package-refresh-contents "package")
 (declare-function sprite-batch-startup "sprite-batch")
 (declare-function sprite-run-batch "sprite-batch")
 (declare-function sprite-state-path "sprite")
 (declare-function sprite-state-configure "sprite-state")
 (declare-function sprite-instance-name "sprite")
-(declare-function elpaish-install-packages "elpaish-install")
-(declare-function elpaish-install-refresh-package-quickstart "elpaish-install")
+(declare-function arch-elpa-install-packages "arch-elpa-bootstrap")
+(declare-function arch-elpa-refresh-package-quickstart "arch-elpa-bootstrap")
 (declare-function cmdr-spec-discover "cmdr-spec")
-(declare-function elpaish-install-register-packages "elpaish-install" (&rest pkgs))
-(declare-function elpaish-install-register-groups "elpaish-install" (groups))
+(declare-function arch-elpa-register-packages "arch-elpa-bootstrap" (&rest pkgs))
+(declare-function arch-elpa-register-groups "arch-elpa-bootstrap" (groups))
 (declare-function nerd-icons-completion-mode "nerd-icons-completion")
 
 ;; Dynamic variables configured here or populated by other packages
 (defvar package-quickstart-file)
 (defvar package-quickstart)
 (defvar package-user-dir)
+(defvar package-archive-contents)
 (defvar sprite-state-enabled-commands)
 (defvar sprite-state-locks-enabled)
 (defvar sprite-state-auto-save-enabled)
@@ -72,7 +74,6 @@
 (defvar sprite-startup-operations)
 (defvar sprite-instance-id)
 (defvar mcpkit-instance-name-function)
-(defvar mcpkit-service-modules)
 (defvar cmdr-opt-in-specs)
 (defvar treesit-auto-langs)
 (defvar agent-shell-quota-refresh-interval)
@@ -90,7 +91,7 @@
 (defvar bootstrap-packages nil
   "Alist mapping package group names to lists of package symbols.
 Groups other than `install' (or `install-only') are registered for continuous
-upgrades via `elpaish-install-register-upgrade-package'.")
+upgrades via `arch-elpa-register-upgrade-package'.")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Package Bootstrap
@@ -111,10 +112,14 @@ upgrades via `elpaish-install-register-upgrade-package'.")
                (package-activate-all))
              t))
     (package-activate-all)
-    (unless (package-installed-p 'elpaish)
-      (package-install 'elpaish))
+    (unless (package-installed-p 'arch)
+      (unless (bound-and-true-p package-archive-contents)
+        (package-refresh-contents))
+      (package-install 'arch))
+    (unless (featurep 'arch-elpa-bootstrap)
+      (require 'arch-elpa-bootstrap))
     (bootstrap-register-packages)
-    (elpaish-install-packages :sync t)))
+    (arch-elpa-install-packages :sync t)))
 
 (defun bootstrap-load-user-local-config ()
   "Load all .el files in PATH."
@@ -154,10 +159,6 @@ upgrades via `elpaish-install-register-upgrade-package'.")
         dired-find-alternate-file))
 
 (setq mcpkit-instance-name-function #'sprite-instance-name)
-(use-package mcpkit
-  :defer t
-  :config
-  (add-to-list 'mcpkit-service-modules 'denote-workflow t))
 (setq cmdr-opt-in-specs '(defaults windows display browser docs buffers))
 
 (setq initial-major-mode 'fundamental-mode)
@@ -254,7 +255,7 @@ upgrades via `elpaish-install-register-upgrade-package'.")
         (org-mode-hook . (orgx-fill-guard-mode aggressive-fill-paragraph-mode))
         (markdown-mode-hook . (orgx-fill-guard-mode aggressive-fill-paragraph-mode))
         (agent-shell-mode-hook . agent-shell-bold-input-setup)
-        (elpaish-install-after-package-install-hook . cmdr-spec-discover)
+        (arch-elpa-after-package-install-hook . cmdr-spec-discover)
         (sprite-state-global-mode-hook . annotated-completing-read-setup-history)
         (sprite-state-reload-hook . cmdr-spec-discover)
         (cmdr-frame-mode-hook . (bootstrap-set-up-fringe-mode xterm-mouse-mode))
@@ -346,8 +347,8 @@ upgrades via `elpaish-install-register-upgrade-package'.")
 (defun bootstrap-require-tracking () (require 'tracking))
 (defun bootstrap-treesit-auto () (require 'treesit-auto) (setq treesit-auto-langs (delete 'yaml treesit-auto-langs)))
 (defun bootstrap-setup-custom-file () (setq custom-file (sprite-state-path "custom.el")))
-(defun bootstrap-ensure-packages-installed () (elpaish-install-packages :async t))
-(defun bootstrap-register-packages () (elpaish-install-register-groups bootstrap-packages))
+(defun bootstrap-ensure-packages-installed () (arch-elpa-install-packages :async t))
+(defun bootstrap-register-packages () (arch-elpa-register-groups bootstrap-packages))
 (defun agent-shell-bold-input-setup () (face-remap-add-relative 'comint-highlight-input :weight 'bold))
 (defun bootstrap-set-up-fringe-mode () (set-fringe-mode (if (equal sprite-instance-id "hud") 0 '(4 . 4))))
 (defun bootstrap-startup-mark-complete () (setq bootstrap-startup-complete-time (or bootstrap-startup-complete-time (current-time))))
@@ -359,7 +360,7 @@ upgrades via `elpaish-install-register-upgrade-package'.")
 (defun bootstrap-run-startup () (add-to-list 'sprite-startup-operations 'bootstrap-report-startup-timing t) (sprite-batch-startup :delay 0))
 
 (defun bootstrap-package-quickstart ()
-  (when (elpaish-install-refresh-package-quickstart (bootstrap-quickstart-is-stale-p))
+  (when (arch-elpa-refresh-package-quickstart (bootstrap-quickstart-is-stale-p))
     (setq bootstrap--quickstart-rebuild-needed nil)))
 
 (defun bootstrap-quickstart-is-stale-p ()
