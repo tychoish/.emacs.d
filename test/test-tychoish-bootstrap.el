@@ -841,7 +841,7 @@
               (chex-global-mode . sprite-state-start-desktop)
               (eglox-global-mode . sprite-state-start-desktop)))
     (should-not (memq 'nerd-icons-completion-mode ops))
-    (should-not (memq 'arch-elpa-refresh-package-quickstart ops))
+    (should-not (memq 'arch-elpa-refresh-package-quickstart-async ops))
     (should-not (memq 'bootstrap-register-packages ops))
     (should-not (memq 'mcpkit-init-services ops))
     (should-not (memq 'mcpkit-agent-shell-mode ops))
@@ -854,7 +854,7 @@
     (should-not (memq 'telegax-global-mode ops))
     (should (< (seq-position bootstrap-package-maintenance 'bootstrap-register-packages)
                (seq-position bootstrap-package-maintenance 'bootstrap-ensure-packages-installed)))
-    (should (memq 'arch-elpa-refresh-package-quickstart bootstrap-package-maintenance))))
+    (should (memq 'arch-elpa-refresh-package-quickstart-async bootstrap-package-maintenance))))
 
 (ert-deftest bootstrap/deferred-builder-and-agent-shell-integrations ()
   "Defer task and queue loading until their respective features are used."
@@ -1158,7 +1158,7 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
                (lambda (&rest args)
                  (should (plist-get args :async))
                  (push 'install order)))
-              ((symbol-function 'arch-elpa-refresh-package-quickstart)
+              ((symbol-function 'arch-elpa-refresh-package-quickstart-async)
                (lambda (&optional _) (push 'refresh order)))
               ((symbol-function 'builder-emacs-conf-native-compile-all)
                (lambda () (push 'compile order))))
@@ -1169,6 +1169,17 @@ renderer shows LIGHTER when INHIBIT-VAR is nil."
         (let ((step (pop timers)))
           (funcall step)))
       (should (equal (reverse order) '(install refresh compile))))))
+
+(ert-deftest bootstrap/steady-state-gc-thresholds-set-before-startup-batch ()
+  "GC thresholds are raised before the startup batch saves and restores them."
+  (let ((gc-cons-threshold 800000)
+        (gc-cons-percentage 0.1))
+    (bootstrap-set-gc-thresholds)
+    (should (>= gc-cons-threshold (* 64 1024 1024)))
+    (should (> gc-cons-percentage 0.1)))
+  (let ((hook (default-value 'emacs-startup-hook)))
+    (should (< (seq-position hook 'bootstrap-set-gc-thresholds)
+               (seq-position hook 'sprite-startup-run)))))
 
 (ert-deftest bootstrap/frame-alpha-preserves-configured-default ()
   "Apply an existing default opacity to a frame without an explicit value."

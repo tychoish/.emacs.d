@@ -276,7 +276,7 @@ upgrades via `arch-elpa-register-upgrade-package'.")
 (setq bootstrap-package-maintenance
       '(bootstrap-register-packages
         bootstrap-ensure-packages-installed
-        arch-elpa-refresh-package-quickstart
+        arch-elpa-refresh-package-quickstart-async
         sprite-state-reload
         builder-emacs-conf-native-compile-all))
 
@@ -314,6 +314,13 @@ upgrades via `arch-elpa-register-upgrade-package'.")
 (defun bootstrap-load-builder-tasks (&rest _) (require 'builder-tasks) (advice-remove 'builder--get-candidates #'bootstrap-load-builder-tasks))
 
 (add-hook 'after-init-hook #'bootstrap-setup-custom-file -90)
+(defun bootstrap-set-gc-thresholds ()
+  "Set the steady-state GC thresholds that `sprite-startup-run' restores later.
+The default 800 KB threshold collects thousands of times in a long session."
+  (setq gc-cons-threshold (* 128 1024 1024))
+  (setq gc-cons-percentage 0.2))
+
+(add-hook 'emacs-startup-hook #'bootstrap-set-gc-thresholds 90)
 (add-hook 'emacs-startup-hook #'sprite-startup-mark-complete 97)
 (add-hook 'emacs-startup-hook #'sprite-startup-run 98)
 (add-to-list 'major-mode-remap-alist '(yaml-ts-mode . yaml-mode))
