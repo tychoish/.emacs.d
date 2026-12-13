@@ -1,4 +1,9 @@
-;;; test-setup-modes.el --- Tests for setup-modes.el -*- lexical-binding: t; no-byte-compile: t; -*-
+;;; test-setup-modes.el --- Mode configuration tests -*- lexical-binding: t; no-byte-compile: t; -*-
+
+;;; Commentary:
+;; Verify state associations and package-owned mode hooks.
+
+;;; Code:
 
 (require 'ert)
 (require 'cmdr-ecosystem)
@@ -6,14 +11,13 @@
 (require 'cmdr-defaults)
 (require 'seq)
 (require 'sprite-state)
-(require 'cmdr-ecosystem)
 
 (defvar dired-mode-hook)
 (defvar sqlite-mode-hook)
 (defvar LaTeX-mode-hook)
 
 (ert-deftest setup-modes/direct-settings-configured ()
-  "Ensure major-mode-remap-alist, term-file-aliases, auto-modes, and hooks are registered."
+  "Ensure mode remaps, terminal aliases, associations, and hooks are registered."
   (should (eq (cdr (assoc 'yaml-ts-mode major-mode-remap-alist)) 'yaml-mode))
   (should (equal (cdr (assoc "alacritty" term-file-aliases)) "xterm"))
   (should (equal (cdr (assoc "ghostty" term-file-aliases)) "xterm-ghostty"))
@@ -57,12 +61,11 @@
           (sprite-state--add-hooks)
           (cmdr-spec-install 'dired-icons)
           (cmdr-spec-install 'sqlite-extras)
+          (cmdr-spec-install 'latex)
           (should (eq (cdr (assoc "\\.txt\\'" auto-mode-alist)) 'markdown-mode))
           (should (memq 'nerd-icons-dired-mode dired-mode-hook))
           (should (memq 'sqlite-extras-minor-mode sqlite-mode-hook))
-          (should (memq 'turn-on-reftex LaTeX-mode-hook))
-          (should (memq 'visual-line-mode LaTeX-mode-hook))
-          (should (memq 'turn-off-auto-fill LaTeX-mode-hook)))
+          (should (memq 'cmdr-latex-setup LaTeX-mode-hook)))
       (sprite-state--remove-hooks)
       (cmdr-spec-remove-hooks))))
 
