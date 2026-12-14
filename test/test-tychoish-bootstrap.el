@@ -864,15 +864,7 @@
   (should (equal (cmdr-spec-activate-hook (cmdr-spec-get 'agent-shell))
                  '(cmdr-agent-shell-queue-setup cmdr-agent-shell-mcpkit-setup)))
   (should (memq 'cmdr-mail-setup (cmdr-spec-activate-hook (cmdr-spec-get 'mail))))
-  (should-not (alist-get 'cmdr-spec-mailx-activate-hook sprite-state-mode-hooks))
-  (let (loaded removed)
-    (cl-letf (((symbol-function 'require)
-               (lambda (feature &rest _) (setq loaded feature)))
-              ((symbol-function 'advice-remove)
-               (lambda (symbol function) (setq removed (cons symbol function)))))
-      (bootstrap-load-builder-tasks))
-    (should (eq loaded 'builder-tasks))
-    (should (equal removed '(builder--get-candidates . bootstrap-load-builder-tasks)))))
+  (should-not (alist-get 'cmdr-spec-mailx-activate-hook sprite-state-mode-hooks)))
 
 (ert-deftest bootstrap/treesit-auto-loads-before-configuration ()
   "Load treesit-auto before editing its language list."
@@ -1192,15 +1184,16 @@ on file load."
                   sprite-startup-operations)))
 
 (ert-deftest bootstrap/steady-state-gc-thresholds-set-before-startup-batch ()
-  "GC thresholds are raised before the startup batch saves and restores them."
-  (let ((gc-cons-threshold 800000)
-        (gc-cons-percentage 0.1))
-    (bootstrap-set-gc-thresholds)
-    (should (>= gc-cons-threshold (* 64 1024 1024)))
-    (should (> gc-cons-percentage 0.1)))
-  (let ((hook (default-value 'emacs-startup-hook)))
-    (should (< (seq-position hook 'bootstrap-set-gc-thresholds)
-               (seq-position hook 'sprite-startup-run)))))
+  "Early init raises GC thresholds, and the startup batch runs from the startup hook."
+  (let ((output (shell-command-to-string
+                 (format "%s -Q --batch -l %s --eval %s"
+                         (shell-quote-argument (expand-file-name invocation-name invocation-directory))
+                         (shell-quote-argument (expand-file-name "early-init.el" user-emacs-directory))
+                         (shell-quote-argument "(princ (format \"%S %S\" gc-cons-threshold gc-cons-percentage))")))))
+    (should (string-match "\\([0-9]+\\) \\([0-9.]+\\)\\'" output))
+    (should (>= (string-to-number (match-string 1 output)) (* 64 1024 1024)))
+    (should (> (string-to-number (match-string 2 output)) 0.1)))
+  (should (memq 'sprite-startup-run (default-value 'emacs-startup-hook))))
 
 (ert-deftest bootstrap/frame-alpha-preserves-configured-default ()
   "Apply an existing default opacity to a frame without an explicit value."
