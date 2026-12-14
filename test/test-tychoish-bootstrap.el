@@ -645,11 +645,12 @@
       (should (equal "Existing-10" (cdr (assoc 'font default-frame-alist)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;; disable-all-themes / bootstrap-default-theme
+;;; disable-all-themes / cmdr-theme-mode
 
 (ert-deftest bootstrap/default-theme-enables-modus-operandi ()
-  "Configure theme options before selecting modus-operandi."
+  "Configure theme options via `cmdr-theme' before selecting modus-operandi."
   (require 'modus-themes)
+  (require 'cmdr-theme)
   (let ((modus-themes-deuteranopia nil)
         (modus-themes-common-palette-overrides nil)
         selected)
@@ -662,7 +663,7 @@
                            (border-mode-line-inactive bg-mode-line-inactive)
                            (message-separator bg-main))))
                  (push theme selected))))
-      (bootstrap-default-theme)
+      (cmdr-theme-apply-default-theme)
       (should (equal '(modus-operandi) selected)))))
 
 (ert-deftest bootstrap/gptel-cache-defaults ()
@@ -693,7 +694,7 @@
 (ert-deftest bootstrap/one-startup-batch-includes-appearance ()
   "Run appearance and core operations in one startup batch."
   (let ((ops (bootstrap-test/startup-functions)))
-    (should (memq 'bootstrap-default-theme ops))
+    (should (memq 'cmdr-theme-mode ops))
     (should (memq #'sprite-startup-mark-complete emacs-startup-hook))
     (should (memq #'bootstrap-setup-custom-file after-init-hook))
     (should (memq 'hud-modeline-mode ops))

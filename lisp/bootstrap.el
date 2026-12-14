@@ -106,7 +106,6 @@
 (setq confirm-nonexistent-file-or-buffer nil)
 (setq select-enable-clipboard nil)
 (setq shell-command-dont-erase-buffer 'end-last-out)
-(setq jit-lock-defer-time 0.2)
 (setq read-process-output-max 1048576) ;; 1MB
 
 (setq-default indicate-empty-lines t)
@@ -125,9 +124,6 @@
 (setq ns-function-modifier 'hyper) ;; darwin
 (setq ns-command-modifier 'meta) ;; darwin
 (setq ns-option-modifier 'super) ;; darwin
-
-(setq frame-resize-pixelwise t)
-(setq frame-inhibit-implied-resize t)
 
 (add-to-list 'term-file-aliases '("alacritty" . "xterm"))
 (add-to-list 'term-file-aliases '("ghostty" . "xterm-ghostty"))
@@ -209,16 +205,14 @@
         (url-configuration-directory . "url/")))
 
 (setq sprite-state-auto-mode-alist
-      '(("\\.xml\\'" . nxml-mode)
-        ("\\.path\\'" . conf-unix-mode)
+      '(("\\.path\\'" . conf-unix-mode)
         ("\\.conf\\'" . conf-unix-mode)
         ("\\.txt\\'" . markdown-mode)
         (".*mutt.*" . message-mode)))
 
 (setq sprite-startup-operations
   '(;; Appearance is configured before the rest of the startup batch.
-    (:op bootstrap-default-theme)
-    (:op set-fringe-mode :args ((4 . 4)))
+    (:mode cmdr-theme-mode)
 
     ;; State paths, primary keymaps, and completion history come next.
     (:mode sprite-state-global-mode)
@@ -246,18 +240,6 @@
 (add-hook 'emacs-startup-hook #'sprite-startup-mark-complete 97)
 (add-hook 'emacs-startup-hook #'sprite-startup-run 98)
 (add-to-list 'major-mode-remap-alist '(yaml-ts-mode . yaml-mode))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;; Personal appearance policy
-
-(defun bootstrap-default-theme ()
-  (setq modus-themes-deuteranopia t)
-  (setq modus-themes-common-palette-overrides
-        '((border-mode-line-active bg-mode-line-active)
-          (border-mode-line-inactive bg-mode-line-inactive)
-          (message-separator bg-main)))
-  (modus-themes-select 'modus-operandi))
 
 (provide 'bootstrap)
 ;;; bootstrap.el ends here
