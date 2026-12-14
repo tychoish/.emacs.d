@@ -6,12 +6,6 @@
 
 ;;; Code:
 
-(defvar sprite-slow-op-reporting)
-(defvar sprite-slow-op-threshold)
-(defvar use-package-expand-minimally)
-(defvar native-comp-async-report-warnings-errors)
-(defvar native-compile-prune-cache)
-
 (defvar bootstrap--gc-idle-timer nil
   "Debounced idle timer for running deferred garbage collection.")
 

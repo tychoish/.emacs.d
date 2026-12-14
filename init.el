@@ -12,13 +12,6 @@
     (require 'early-init)
     (require 'clix)))
 
-(defvar server-use-tcp)
-
-(declare-function bootstrap-initialize-packages "bootstrap")
-(declare-function sprite-state-load-site-conf-from-directory "sprite-state")
-(declare-function builder-org-babel-execute-file "builder-tasks")
-(declare-function builder-org-babel-execute-directory "builder-tasks")
-
 (with-gc-suppressed
  (with-slow-op-timer "<init> [site] all"
    (setq user-emacs-directory (expand-file-name user-emacs-directory))

@@ -6,14 +6,16 @@
 (require 'arch-elpa-bootstrap)
 
 (defun test-setup-packages--get-upgrade-list ()
-  "Extract package symbols from all upgrade groups in `bootstrap-packages'."
-  (seq-mapcat #'cdr (seq-remove (lambda (entry) (arch-elpa--install-group-p (car entry)))
-                                bootstrap-packages)))
+  "Extract package symbols from all upgrade groups in `arch-elpa-package-groups'."
+  (seq-mapcat #'arch-elpa--group-packages-list
+              (seq-filter (lambda (entry) (eq (arch-elpa--group-policy entry) 'upgrade))
+                          arch-elpa-package-groups)))
 
 (defun test-setup-packages--get-install-list ()
-  "Extract package symbols from install group in `bootstrap-packages'."
-  (seq-mapcat #'cdr (seq-filter (lambda (entry) (arch-elpa--install-group-p (car entry)))
-                                bootstrap-packages)))
+  "Extract package symbols from install groups in `arch-elpa-package-groups'."
+  (seq-mapcat #'arch-elpa--group-packages-list
+              (seq-filter (lambda (entry) (eq (arch-elpa--group-policy entry) 'install))
+                          arch-elpa-package-groups)))
 
 (ert-deftest setup-packages/no-duplicates-in-upgrade-list ()
   "Ensure the upgrade packages catalog has no duplicate package symbols."
@@ -46,12 +48,12 @@
       (should-not (memq mod installs)))))
 
 (ert-deftest setup-packages/registration-integration ()
-  "Ensure calling `bootstrap-register-packages' registers all packages in arch."
+  "Ensure calling `arch-elpa-register-groups' registers all packages in arch."
   (let ((arch-elpa-packages-list nil)
         (arch-elpa-upgrade-packages-list nil)
         (upgrades (test-setup-packages--get-upgrade-list))
         (installs (test-setup-packages--get-install-list)))
-    (bootstrap-register-packages)
+    (arch-elpa-register-groups)
     ;; Upgrade packages must be in upgrade list and install list
     (should (equal arch-elpa-upgrade-packages-list upgrades))
     (dolist (pkg upgrades)

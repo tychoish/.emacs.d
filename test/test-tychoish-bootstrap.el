@@ -715,16 +715,6 @@
             bootstrap-quickstart-is-stale-p bootstrap-package-quickstart))
   (should-not (boundp 'bootstrap--quickstart-rebuild-needed)))
 
-(ert-deftest bootstrap/fringe-respects-hud-instance ()
-  "The HUD has no fringe; other instances keep the default width."
-  (let ((sprite-instance-id "hud") seen)
-    (cl-letf (((symbol-function 'set-fringe-mode) (lambda (width) (setq seen width))))
-      (bootstrap-set-up-fringe-mode)
-      (should (equal seen 0))
-      (setq sprite-instance-id "primary")
-      (bootstrap-set-up-fringe-mode)
-      (should (equal seen '(4 . 4))))))
-
 (ert-deftest bootstrap/programming-startup-configures-state-first ()
   "Project consumers see instance paths before Eglox starts."
   (should-not (memq 'sprite-state-configure (bootstrap-test/startup-functions)))
@@ -852,9 +842,16 @@
     (should-not (memq 'mailx-global-mode ops))
     (should-not (memq 'denote-dash-global-mode ops))
     (should-not (memq 'telegax-global-mode ops))
-    (should (< (seq-position bootstrap-package-maintenance 'bootstrap-register-packages)
-               (seq-position bootstrap-package-maintenance 'bootstrap-ensure-packages-installed)))
-    (should (memq 'arch-elpa-refresh-package-quickstart-async bootstrap-package-maintenance))))
+    (let ((maintenance-ops (seq-map (lambda (entry)
+                                      (if (and (consp entry) (plist-member entry :op))
+                                          (plist-get entry :op)
+                                        entry))
+                                    bootstrap-package-maintenance)))
+      (should (seq-every-p (lambda (entry) (and (consp entry) (plist-member entry :op)))
+                           bootstrap-package-maintenance))
+      (should (< (seq-position maintenance-ops 'arch-elpa-register-groups)
+                 (seq-position maintenance-ops 'arch-elpa-install-packages)))
+      (should (memq 'arch-elpa-refresh-package-quickstart-async maintenance-ops)))))
 
 (ert-deftest bootstrap/deferred-builder-and-agent-shell-integrations ()
   "Defer task and queue loading until their respective features are used."
@@ -1141,7 +1138,7 @@ on file load."
 
 (ert-deftest bootstrap/post-late-startup-runs-package-operations-in-order ()
   "Maintenance runs package operations in order from an idle timer."
-  (bootstrap-register-packages)
+  (arch-elpa-register-groups)
   (require 'elpaish)
   (let ((order nil)
         (timers nil)
@@ -1151,6 +1148,8 @@ on file load."
                  (push fn timers)
                  fn))
               ((symbol-function 'cancel-timer) #'ignore)
+              ((symbol-function 'arch-elpa-register-groups)
+               (lambda (&optional _) (push 'register order)))
               ((symbol-function 'arch-elpa-install-packages)
                (lambda (&rest args)
                  (should (plist-get args :async))
@@ -1165,7 +1164,7 @@ on file load."
       (while timers
         (let ((step (pop timers)))
           (funcall step)))
-      (should (equal (reverse order) '(install refresh compile)))))
+      (should (equal (reverse order) '(register install refresh compile)))))
   (let ((order nil)
         (timers nil)
         (noninteractive t))

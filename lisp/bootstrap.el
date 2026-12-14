@@ -38,64 +38,6 @@
 (require 'subr-x)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Forward Declarations
-
-(declare-function sprite-run-batch "sprite-batch")
-(declare-function sprite-startup-mark-complete "sprite-batch")
-(declare-function sprite-startup-run "sprite-batch" (&rest args))
-(declare-function sprite-state-path "sprite")
-(declare-function sprite-instance-name "sprite")
-(declare-function arch-elpa-install-packages "arch-elpa-bootstrap")
-(declare-function arch-elpa-register-groups "arch-elpa-bootstrap" (groups))
-(declare-function modus-themes-select "modus-themes")
-
-;; Dynamic variables configured here or populated by other packages
-(defvar arch-elpa-quickstart-rebuild-needed)
-(defvar package-quickstart)
-(defvar sprite-state-enabled-commands)
-(defvar sprite-state-locks-enabled)
-(defvar sprite-state-auto-save-enabled)
-(defvar sprite-state-desktop-enabled)
-(defvar sprite-state-desktop-deferred)
-(defvar sprite-state-desktop-restore-style)
-(defvar sprite-desktop-eager-count)
-(defvar sprite-state-recentf-enabled)
-(defvar sprite-state-mappings)
-(defvar sprite-startup-operations)
-(defvar sprite-instance-id)
-(defvar mcpkit-instance-name-function)
-(defvar cmdr-opt-in-specs)
-(defvar treesit-auto-langs)
-(defvar agent-shell-quota-refresh-interval)
-(defvar gptel-cache)
-(defvar sprite-mode-map-prefix)
-(defvar sprite-state-mode-hooks)
-(defvar sprite-state-auto-mode-alist)
-(defvar alert-log-messages)
-(defvar alert-fade-time)
-(defvar ns-function-modifier)
-(defvar ns-command-modifier)
-(defvar ns-option-modifier)
-(defvar emojify-display-style)
-(defvar denote-dash-default-filter)
-(defvar denote-known-keywords)
-(defvar denote-explore-network-format)
-(defvar diff-review-command-prefix)
-(defvar agent-shell-header-style)
-(defvar agent-shell-anthropic-default-session-mode-id)
-(defvar agent-shell-prefer-session-resume)
-(defvar modus-themes-deuteranopia)
-(defvar modus-themes-common-palette-overrides)
-
-(defvar bootstrap-package-maintenance nil
-  "Operations run after startup for package maintenance.")
-
-(defvar bootstrap-packages nil
-  "Alist mapping package group names to lists of package symbols.
-Groups other than `install' (or `install-only') are registered for continuous
-upgrades via `arch-elpa-register-upgrade-package'.")
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Package Bootstrap
 ;;
 ;; Only what must run before any package is active lives here.  Quickstart
@@ -122,8 +64,24 @@ upgrades via `arch-elpa-register-upgrade-package'.")
       (package-install 'arch))
     (unless (featurep 'arch-elpa-bootstrap)
       (require 'arch-elpa-bootstrap))
-    (bootstrap-register-packages)
+    (arch-elpa-register-groups)
     (arch-elpa-install-packages :sync t)))
+
+(defun bootstrap-treesit-auto ()
+  (require 'treesit-auto) (setq treesit-auto-langs (delete 'yaml treesit-auto-langs)))
+
+(defun bootstrap-setup-custom-file ()
+  (setq custom-file (sprite-state-path "custom.el")))
+
+(defun bootstrap-schedule-maintenance ()
+  (sprite-run-batch
+   :run-after 60
+   :interactive-only t
+   :operations '((:op arch-elpa-register-groups :name "package-register")
+                 (:op arch-elpa-install-packages :args (:async t) :name "package-install")
+                 (:op arch-elpa-refresh-package-quickstart-async :name "package-refresh-quickstart")
+                 (:op sprite-state-reload)
+                 (:op builder-emacs-conf-native-compile-all))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; init configuration
@@ -196,6 +154,30 @@ upgrades via `arch-elpa-register-upgrade-package'.")
 ;; state -- setup desktop/bookmarks/savehist
 ;; hooks -- these run incrementally and lazily by sprite in `after-init-hook'
 
+(setq arch-elpa-package-groups
+      '((agent-shell-libs . (acp shell-maker))
+        (agent-shell . (agent-shell agent-shell-notifications agent-shell-queue agent-shell-workflow))
+        (emax-core-libs . (sprite annotated-completing-read dashux clix logx gen xtdlib mcpkit))
+        (text-rendering . (overmark modus-themes))
+        (emax-applications . (arch builder magit-dash elpaish elpaish-keyring hitl telega-bot hud-modeline stax))
+        (deltas . (magit code-review diff-review))
+        (dev-tools . (eglot-test-at-point org-docsgen))
+        (emax-customization . (orgx grepx cmdr mailx minaid eglox chex telegax))
+        (robot-tools . (gptel-pup tailscale ollama-tailnet sprite-mcp gptel gptel-agent gptel-aibo))
+        (completion . (cape orderless marginalia consult corfu tempel vertico))
+        (checking . (flycheck flycheck-aspell flycheck-vale flyspell-correct consult-flyspell consult-flycheck))
+        (denote . (denote denote-convert denote-dash denote-mcp denote-sync denote-tree))
+        ;; the following are not upgraded in the usual upgrade batch
+        (install-libs . (async alert wgrep treesit-auto))
+        (install-apps . (eat telega dape docker ollama journalctl-mode slime popper anzu))
+        (install-org . (ob-go ob-mermaid ob-rust ox-gist ox-hugo ox-leanpub ox-rst org-contrib toc-org))
+        (install-icons . (emojify nerd-icons nerd-icons-corfu nerd-icons-completion nerd-icons-xref nerd-icons-dired))
+        (install-completion . (consult-denote consult-eglot embark-consult eglot-tempel tempel-collection))
+        (install-denote . (denote-explore denote-journal-capture denote-markdown denote-sequence denote-silo))
+        (install-git . (gist git-link magit-gh revbufs))
+        (install-handlers . (systemd yaml-pro pkgbuild-mode protobuf-mode cov undercover ninja-mode))
+        (install . (aggressive-fill-paragraph))))
+
 (setq sprite-state-mappings
       '((agent-shell-queue-safe-save-directory . "agent-shell/backups/")
         (agent-shell-queue-state-directory . "agent-shell/")
@@ -236,7 +218,7 @@ upgrades via `arch-elpa-register-upgrade-package'.")
 (setq sprite-startup-operations
   '(;; Appearance is configured before the rest of the startup batch.
     (:op bootstrap-default-theme)
-    (:op bootstrap-set-up-fringe-mode)
+    (:op set-fringe-mode :args ((4 . 4)))
 
     ;; State paths, primary keymaps, and completion history come next.
     (:mode sprite-state-global-mode)
@@ -259,44 +241,6 @@ upgrades via `arch-elpa-register-upgrade-package'.")
     (:mode stax-global-mode)
     (:op bootstrap-schedule-maintenance :interactive-only t)
     (:mode hud-modeline-mode)))
-
-(setq bootstrap-package-maintenance
-      '(bootstrap-register-packages
-        bootstrap-ensure-packages-installed
-        arch-elpa-refresh-package-quickstart-async
-        sprite-state-reload
-        builder-emacs-conf-native-compile-all))
-
-(setq bootstrap-packages
-      '((agent-shell-libs . (acp shell-maker))
-        (agent-shell . (agent-shell agent-shell-notifications agent-shell-queue agent-shell-workflow))
-        (emax-core-libs . (sprite annotated-completing-read dashux clix logx gen xtdlib mcpkit))
-        (text-rendering . (overmark modus-themes))
-        (emax-applications . (arch builder magit-dash elpaish elpaish-keyring hitl telega-bot hud-modeline stax))
-        (deltas . (magit code-review diff-review))
-        (dev-tools . (eglot-test-at-point org-docsgen))
-        (emax-customization . (orgx grepx cmdr mailx minaid eglox chex telegax))
-        (robot-tools . (gptel-pup tailscale ollama-tailnet sprite-mcp gptel gptel-agent gptel-aibo))
-        (completion . (cape orderless marginalia consult corfu tempel vertico))
-        (checking . (flycheck flycheck-aspell flycheck-vale flyspell-correct consult-flyspell consult-flycheck))
-        (denote . (denote denote-convert denote-dash denote-mcp denote-sync denote-tree))
-        ;; the following are not upgraded in the usual upgrade batch
-        (install-libs . (async alert wgrep treesit-auto))
-        (install-apps . (eat telega dape docker ollama journalctl-mode slime popper anzu))
-        (install-org . (ob-go ob-mermaid ob-rust ox-gist ox-hugo ox-leanpub ox-rst org-contrib toc-org))
-        (install-icons . (emojify nerd-icons nerd-icons-corfu nerd-icons-completion nerd-icons-xref nerd-icons-dired))
-        (install-completion . (consult-denote consult-eglot embark-consult eglot-tempel tempel-collection))
-        (install-denote . (denote-explore denote-journal-capture denote-markdown denote-sequence denote-silo))
-        (install-git . (gist git-link magit-gh revbufs))
-        (install-handlers . (systemd yaml-pro pkgbuild-mode protobuf-mode cov undercover ninja-mode))
-        (install . (aggressive-fill-paragraph))))
-
-(defun bootstrap-treesit-auto () (require 'treesit-auto) (setq treesit-auto-langs (delete 'yaml treesit-auto-langs)))
-(defun bootstrap-setup-custom-file () (setq custom-file (sprite-state-path "custom.el")))
-(defun bootstrap-ensure-packages-installed () (arch-elpa-install-packages :async t))
-(defun bootstrap-register-packages () (arch-elpa-register-groups bootstrap-packages))
-(defun bootstrap-set-up-fringe-mode () (set-fringe-mode (if (equal sprite-instance-id "hud") 0 '(4 . 4))))
-(defun bootstrap-schedule-maintenance () (sprite-run-batch :run-after 300 :interactive-only t :operations bootstrap-package-maintenance))
 
 (add-hook 'after-init-hook #'bootstrap-setup-custom-file -90)
 (add-hook 'emacs-startup-hook #'sprite-startup-mark-complete 97)
