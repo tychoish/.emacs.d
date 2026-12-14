@@ -63,6 +63,8 @@ Defers cleanup to an idle timer after execution completes."
 (setq package-enable-at-startup nil)
 (setq use-package-expand-minimally t)
 (setq load-prefer-newer t)
+(setq gc-cons-threshold (* 128 1024 1024))
+(setq gc-cons-percentage 0.2)
 
 (setq default-frame-alist
       '((tool-bar-lines . 0)

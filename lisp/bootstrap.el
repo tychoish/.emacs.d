@@ -269,8 +269,7 @@ upgrades via `arch-elpa-register-upgrade-package'.")
     (:op sprite-state-start-desktop)
     (:mode sprite-mode)
     (:mode stax-global-mode)
-    (:op bootstrap-setup-builder)
-    (:op bootstrap-schedule-maintenance)
+    (:op bootstrap-schedule-maintenance :interactive-only t)
     (:mode hud-modeline-mode)))
 
 (setq bootstrap-package-maintenance
@@ -309,18 +308,9 @@ upgrades via `arch-elpa-register-upgrade-package'.")
 (defun bootstrap-ensure-packages-installed () (arch-elpa-install-packages :async t))
 (defun bootstrap-register-packages () (arch-elpa-register-groups bootstrap-packages))
 (defun bootstrap-set-up-fringe-mode () (set-fringe-mode (if (equal sprite-instance-id "hud") 0 '(4 . 4))))
-(defun bootstrap-schedule-maintenance () (unless noninteractive (sprite-run-batch :run-after 300 :operations bootstrap-package-maintenance)))
-(defun bootstrap-setup-builder () (advice-add 'builder--get-candidates :before #'bootstrap-load-builder-tasks))
-(defun bootstrap-load-builder-tasks (&rest _) (require 'builder-tasks) (advice-remove 'builder--get-candidates #'bootstrap-load-builder-tasks))
+(defun bootstrap-schedule-maintenance () (sprite-run-batch :run-after 300 :interactive-only t :operations bootstrap-package-maintenance))
 
 (add-hook 'after-init-hook #'bootstrap-setup-custom-file -90)
-(defun bootstrap-set-gc-thresholds ()
-  "Set the steady-state GC thresholds that `sprite-startup-run' restores later.
-The default 800 KB threshold collects thousands of times in a long session."
-  (setq gc-cons-threshold (* 128 1024 1024))
-  (setq gc-cons-percentage 0.2))
-
-(add-hook 'emacs-startup-hook #'bootstrap-set-gc-thresholds 90)
 (add-hook 'emacs-startup-hook #'sprite-startup-mark-complete 97)
 (add-hook 'emacs-startup-hook #'sprite-startup-run 98)
 (add-to-list 'major-mode-remap-alist '(yaml-ts-mode . yaml-mode))
