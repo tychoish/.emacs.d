@@ -60,6 +60,11 @@ Defers cleanup to an idle timer after execution completes."
 (setq gc-cons-threshold (* 128 1024 1024))
 (setq gc-cons-percentage 0.2)
 
+(setq confirm-kill-processes nil)
+(setq confirm-nonexistent-file-or-buffer nil)
+(setq select-enable-clipboard nil)
+(setq read-process-output-max 1048576) ;; 1MB
+
 (setq default-frame-alist
       '((tool-bar-lines . 0)
         (menu-bar-lines . 0)

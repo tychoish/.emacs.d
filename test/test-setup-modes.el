@@ -18,9 +18,11 @@
 
 (ert-deftest setup-modes/direct-settings-configured ()
   "Ensure mode remaps, terminal aliases, associations, and hooks are registered."
-  (should (eq (cdr (assoc 'yaml-ts-mode major-mode-remap-alist)) 'yaml-mode))
-  (should (equal (cdr (assoc "alacritty" term-file-aliases)) "xterm"))
-  (should (equal (cdr (assoc "ghostty" term-file-aliases)) "xterm-ghostty"))
+  (require 'eglox-global)
+  (require 'cmdr-frame)
+  (should eglox-prefer-legacy-yaml-mode)
+  (should (equal (cdr (assoc "alacritty" cmdr-frame-term-file-aliases)) "xterm"))
+  (should (equal (cdr (assoc "ghostty" cmdr-frame-term-file-aliases)) "xterm-ghostty"))
   (should (eq (cdr (assoc "\\.xml\\'" sprite-state-auto-mode-alist)) 'nxml-mode))
   (should (eq (cdr (assoc "\\.path\\'" sprite-state-auto-mode-alist)) 'conf-unix-mode))
   (should (eq (cdr (assoc "\\.conf\\'" sprite-state-auto-mode-alist)) 'conf-unix-mode))

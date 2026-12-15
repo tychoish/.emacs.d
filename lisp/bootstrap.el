@@ -67,26 +67,9 @@
     (arch-elpa-register-groups)
     (arch-elpa-install-packages :sync t)))
 
-(defun bootstrap-treesit-auto ()
-  (require 'treesit-auto) (setq treesit-auto-langs (delete 'yaml treesit-auto-langs)))
-
-(defun bootstrap-setup-custom-file ()
-  (setq custom-file (sprite-state-path "custom.el")))
-
-(defun bootstrap-schedule-maintenance ()
-  (sprite-run-batch
-   :run-after 60
-   :interactive-only t
-   :operations '((:op arch-elpa-register-groups :name "package-register")
-                 (:op arch-elpa-install-packages :args (:async t) :name "package-install")
-                 (:op arch-elpa-refresh-package-quickstart-async :name "package-refresh-quickstart")
-                 (:op sprite-state-reload)
-                 (:op builder-emacs-conf-native-compile-all))))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; init configuration
 
-(setq sprite-mode-map-prefix '("C-c t z" . cmdr-mode-map))
 (setq sprite-state-locks-enabled t)
 (setq sprite-state-auto-save-enabled t)
 (setq sprite-state-desktop-enabled t)
@@ -98,25 +81,15 @@
 
 (setq mcpkit-instance-name-function #'sprite-instance-name)
 (setq cmdr-opt-in-specs '(defaults windows display browser docs buffers))
+(setq cmdr-frame-silent-startup t)
 
-(setq initial-major-mode 'fundamental-mode)
-(setq initial-scratch-message nil)
-(setq inhibit-startup-message t)
-(setq confirm-kill-processes nil)
-(setq confirm-nonexistent-file-or-buffer nil)
-(setq select-enable-clipboard nil)
 (setq shell-command-dont-erase-buffer 'end-last-out)
-(setq read-process-output-max 1048576) ;; 1MB
 
 (setq-default indicate-empty-lines t)
 (setq-default truncate-lines t)
 (setq-default indent-tabs-mode nil)
-(setq-default cursor-in-non-selected-windows nil)
 
 (setopt find-file-visit-truename t)
-
-(setq window-sides-vertical t)
-(setq ring-bell-function #'ignore)
 
 (setq alert-log-messages nil)
 (setq alert-fade-time 15)
@@ -125,20 +98,13 @@
 (setq ns-command-modifier 'meta) ;; darwin
 (setq ns-option-modifier 'super) ;; darwin
 
-(add-to-list 'term-file-aliases '("alacritty" . "xterm"))
-(add-to-list 'term-file-aliases '("ghostty" . "xterm-ghostty"))
-
-(advice-add 'display-startup-echo-area-message :override #'ignore)
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; third-party package configuration
 
-(setq emojify-display-style 'unicode)
 (setq denote-dash-default-filter '(not "journal"))
 (setq denote-known-keywords '("project" "reference" "journal" "idea" "writing" "agent" "plan"))
 (setq denote-explore-network-format "graphviz")
 
-(setq diff-review-command-prefix "C-c -")
 (setq agent-shell-header-style 'text)
 (setq agent-shell-anthropic-default-session-mode-id "auto")
 (setq agent-shell-prefer-session-resume nil) ;; prefer session/load (replay)
@@ -174,36 +140,6 @@
         (install-handlers . (systemd yaml-pro pkgbuild-mode protobuf-mode cov undercover ninja-mode))
         (install . (aggressive-fill-paragraph))))
 
-(setq sprite-state-mappings
-      '((agent-shell-queue-safe-save-directory . "agent-shell/backups/")
-        (agent-shell-queue-state-directory . "agent-shell/")
-        (auto-save-list-file-prefix . "auto-save-list/")
-        (bookmark-default-file . "bookmarks.el")
-        (code-review-db-database-file . "code-review/db.sqlite")
-        (code-review-log-file . "code-review/error.log")
-        (dape-default-breakpoints-file . "dape-breakpoints.el")
-        (denote-sync-cache-directory . "denote-sync/")
-        (eshell-history-file-name . "eshell")
-        (hitl-plan-directory . "hitl/")
-        (magit-dash-prune-cache-dir . "magit-dash-gh-prune/")
-        (magit-dash-review-directory . "diff-review/")
-        (mcpkit-stats-file . "mcpkit-stats.eld")
-        (org-id-locations-file . "org-id-locations.eld")
-        (orgx-bulk-directory . "orgx-bulk")
-        (pcache-directory . "pcache/")
-        (project-list-file . "projects.el")
-        (projectile-frecency-file . "projectile-frecency.eld")
-        (projectile-known-projects-file . "projectile-bookmarks.eld")
-        (recentf-save-file . "recentf.el")
-        (request-storage-directory . "request/")
-        (savehist-file . "history.el")
-        (shell-maker-root-path . "shell-maker/")
-        (stax-state-file . "stax/state.eld")
-        (tramp-persistency-file-name . "tramp.el")
-        (transient-history-file . "transient-history.el")
-        (transient-values-file . "transient-values.el")
-        (url-configuration-directory . "url/")))
-
 (setq sprite-state-auto-mode-alist
       '(("\\.path\\'" . conf-unix-mode)
         ("\\.conf\\'" . conf-unix-mode)
@@ -233,13 +169,22 @@
     (:op sprite-state-start-desktop)
     (:mode sprite-mode)
     (:mode stax-global-mode)
-    (:op bootstrap-schedule-maintenance :interactive-only t)
+    (:form (sprite-run-batch
+            :run-after 60
+            :interactive-only t
+            :operations '((:op arch-elpa-register-groups :name "package-register")
+                          (:op arch-elpa-install-packages :args (:async t) :name "package-install")
+                          (:op arch-elpa-refresh-package-quickstart-async :name "package-refresh-quickstart")
+                          (:op sprite-state-reload)
+                          (:op builder-emacs-conf-native-compile-all)))
+     :name "schedule-maintenance"
+     :interactive-only t)
     (:mode hud-modeline-mode)))
 
-(add-hook 'after-init-hook #'bootstrap-setup-custom-file -90)
+(add-hook 'after-init-hook #'sprite-state-set-up-custom-file -90)
+(add-hook 'after-init-hook #'cmdr-frame-apply-silent-startup -90)
 (add-hook 'emacs-startup-hook #'sprite-startup-mark-complete 97)
 (add-hook 'emacs-startup-hook #'sprite-startup-run 98)
-(add-to-list 'major-mode-remap-alist '(yaml-ts-mode . yaml-mode))
 
 (provide 'bootstrap)
 ;;; bootstrap.el ends here
