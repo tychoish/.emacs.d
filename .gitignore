@@ -25,3 +25,4 @@ request
 *.sqlite
 *.log
 /history
+*.elc

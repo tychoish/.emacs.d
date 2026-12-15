@@ -34,7 +34,7 @@ Defers cleanup to an idle timer after execution completes."
   "When non-nil, `with-slow-op-timer' logs any operation that exceeds
 `slow-op-threshold'.")
 
-(defvar slow-op-threshold 0.00001
+(defvar slow-op-threshold 0.005
   "Minimum duration in seconds for `with-slow-op-timer' to emit a log message.")
 
 (setq sprite-slow-op-reporting slow-op-reporting)
