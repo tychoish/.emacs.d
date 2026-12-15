@@ -82,6 +82,7 @@
 (setq mcpkit-instance-name-function #'sprite-instance-name)
 (setq cmdr-opt-in-specs '(defaults windows display browser docs buffers))
 (setq cmdr-frame-silent-startup t)
+(setq cmdr-theme-compile t)
 
 (setq shell-command-dont-erase-buffer 'end-last-out)
 
