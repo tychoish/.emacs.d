@@ -169,7 +169,7 @@
     (:mode sprite-mode)
     (:mode stax-global-mode)
     (:form (sprite-run-batch
-            :run-after 60
+            :run-after 30
             :interactive-only t
             :operations '((:op global-auto-revert-mode :args (1) :name "auto-revert")
                           (:op arch-elpa-register-groups :name "package-register")
@@ -177,7 +177,7 @@
                           (:op arch-elpa-refresh-package-quickstart-async :name "package-refresh-quickstart")
                           (:op sprite-state-reload)
                           (:op builder-emacs-conf-native-compile-all)))
-     :name "schedule-maintenance"
+     :name "interactive-session-setup"
      :interactive-only t)
     (:mode hud-modeline-mode)))
 
