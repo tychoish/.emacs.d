@@ -164,7 +164,6 @@
 
     ;; Note-taking and core integrations precede desktop restoration.
     (:mode orgx-global-mode)
-    (:mode global-auto-revert-mode)
     (:mode minaid-mode)
     (:op sprite-state-start-desktop)
     (:mode sprite-mode)
@@ -172,7 +171,8 @@
     (:form (sprite-run-batch
             :run-after 60
             :interactive-only t
-            :operations '((:op arch-elpa-register-groups :name "package-register")
+            :operations '((:op global-auto-revert-mode :args (1) :name "auto-revert")
+                          (:op arch-elpa-register-groups :name "package-register")
                           (:op arch-elpa-install-packages :args (:async t) :name "package-install")
                           (:op arch-elpa-refresh-package-quickstart-async :name "package-refresh-quickstart")
                           (:op sprite-state-reload)
