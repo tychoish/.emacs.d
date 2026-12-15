@@ -1509,6 +1509,7 @@ on file load."
          (eglox-lsp-enabled nil)
          (sprite-state-desktop-enabled nil)
          (sprite-state-recentf-enabled t)
+         (sprite-state-recentf-deferred nil)
          (sprite-state-locks-enabled nil)
          (sprite-state-auto-save-enabled nil)
          (was-state (bound-and-true-p sprite-state-global-mode))

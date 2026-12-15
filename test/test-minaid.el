@@ -79,7 +79,8 @@
 
 (ert-deftest minaid-test/lifecycle-toggle ()
   "Test that enabling and disabling minaid-mode toggles settings symmetrically."
-  (let ((was-on minaid-mode))
+  (let ((was-on minaid-mode)
+        (minaid-defer-corfu nil))
     (unwind-protect
         (progn
           (when was-on

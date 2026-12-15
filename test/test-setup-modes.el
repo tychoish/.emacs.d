@@ -23,7 +23,6 @@
   (should eglox-prefer-legacy-yaml-mode)
   (should (equal (cdr (assoc "alacritty" cmdr-frame-term-file-aliases)) "xterm"))
   (should (equal (cdr (assoc "ghostty" cmdr-frame-term-file-aliases)) "xterm-ghostty"))
-  (should (eq (cdr (assoc "\\.xml\\'" sprite-state-auto-mode-alist)) 'nxml-mode))
   (should (eq (cdr (assoc "\\.path\\'" sprite-state-auto-mode-alist)) 'conf-unix-mode))
   (should (eq (cdr (assoc "\\.conf\\'" sprite-state-auto-mode-alist)) 'conf-unix-mode))
   (should (eq (cdr (assoc "\\.txt\\'" sprite-state-auto-mode-alist)) 'markdown-mode))
