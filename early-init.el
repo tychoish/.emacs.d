@@ -1,4 +1,4 @@
-;;; early-init.el --- GC suppression, native-comp, frame defaults -*- lexical-binding: t; -*-
+;;; early-init.el --- GC suppression, native-comp, frame defaults -*- lexical-binding: t; no-byte-compile: t; -*-
 
 ;;; Commentary:
 ;; Macro utilities for startup optimization (with-gc-suppressed, with-slow-op-timer, etc.),
@@ -34,11 +34,8 @@ Defers cleanup to an idle timer after execution completes."
   "When non-nil, `with-slow-op-timer' logs any operation that exceeds
 `slow-op-threshold'.")
 
-(defvar slow-op-threshold 0.005
+(defvar slow-op-threshold 0.001
   "Minimum duration in seconds for `with-slow-op-timer' to emit a log message.")
-
-(setq sprite-slow-op-reporting slow-op-reporting)
-(setq sprite-slow-op-threshold slow-op-threshold)
 
 (defmacro with-slow-op-timer (name &rest body)
   "Report NAME when the runtime of BODY exceeds `slow-op-threshold'."
@@ -50,8 +47,14 @@ Defers cleanup to an idle timer after execution completes."
 	    (duration (time-to-seconds (time-since time))))
        (when (> duration slow-op-threshold)
 	 (let ((inhibit-message t))
-	   (message "[op]: %s: %.06fs" ,name duration)))
+	   (message "[op]: %s: %.3fs" ,name duration)))
        return-value)))
+
+(setq user-emacs-directory (expand-file-name user-emacs-directory))
+
+(setq server-use-tcp t)
+;; (setq server-host "127.0.0.1")
+;; (setq server-port 2286)
 
 (setq package-quickstart t)
 (setq package-enable-at-startup nil)
@@ -59,11 +62,17 @@ Defers cleanup to an idle timer after execution completes."
 (setq load-prefer-newer t)
 (setq gc-cons-threshold (* 128 1024 1024))
 (setq gc-cons-percentage 0.2)
+(setq read-process-output-max 1048576) ;; 1MB
 
 (setq confirm-kill-processes nil)
 (setq confirm-nonexistent-file-or-buffer nil)
 (setq select-enable-clipboard nil)
-(setq read-process-output-max 1048576) ;; 1MB
+
+(setq find-file-visit-truename t)
+(setq shell-command-dont-erase-buffer 'end-last-out)
+(setq ns-function-modifier 'hyper) ;; darwin
+(setq ns-command-modifier 'meta) ;; darwin
+(setq ns-option-modifier 'super) ;; darwin
 
 (setq default-frame-alist
       '((tool-bar-lines . 0)
