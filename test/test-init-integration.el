@@ -101,5 +101,36 @@
       (when (file-exists-p tmp-el) (delete-file tmp-el))
       (when (file-exists-p tmp-elc) (delete-file tmp-elc)))))
 
+(ert-deftest init-integration/quickstart-fallback-binds-dynamically ()
+  "Quickstart fallback binds `package-quickstart' dynamically so activation succeeds."
+  (let* ((emacs (expand-file-name invocation-name invocation-directory))
+         (eval-form
+          (prin1-to-string
+           `(progn
+              (setq user-emacs-directory ,(expand-file-name user-emacs-directory))
+              (load ,(expand-file-name "early-init.el" user-emacs-directory) nil t)
+              (advice-add
+               #'load :around
+               (lambda (fn file &rest args)
+                 (if (and (stringp file)
+                          (string-match-p "package-quickstart" file))
+                     (error "Simulated corrupt quickstart")
+                   (apply fn file args))))
+              (load ,(expand-file-name "init.el" user-emacs-directory) nil t)
+              (prin1 (list (fboundp 'cmdr-mode)
+                           (fboundp 'cmdr-theme-mode)
+                           (fboundp 'cmdr-frame-mode)
+                           (fboundp 'cmdr-spec-discover)
+                           (fboundp 'cmdr-frame-apply-silent-startup)))))))
+    (with-temp-buffer
+      (let ((exit-code (call-process emacs nil t nil "--batch" "-Q" "--eval" eval-form)))
+        (should (= exit-code 0))
+        (let ((output (buffer-string)))
+          (should-not (string-match-p "Defining as dynamic an already lexical var" output))
+          (should-not (string-match-p "Missing .*lexical-binding.* cookie" output))
+          (goto-char (point-max))
+          (backward-sexp 1)
+          (should (equal (read (current-buffer)) '(t t t t t))))))))
+
 (provide 'test-init-integration)
 ;;; test-init-integration.el ends here

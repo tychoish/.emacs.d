@@ -59,26 +59,29 @@ When interpreted without `logx', also expands to `(progn ,@body)'."
 
      (defun bootstrap-initialize-packages ()
        "Initialize packages from quickstart file, or perform cold bootstrap."
-       (unless (condition-case nil
-                   (let ((load-prefer-newer nil))
-                     (load (file-name-sans-extension package-quickstart-file) t t))
-                 (error
-                  ;; `arch-elpa-bootstrap' is not loaded yet; its `defvar' keeps this.
-                  (setq arch-elpa-quickstart-rebuild-needed t)
-                  (let ((package-quickstart nil)
-                        (package-quickstart-file
-                         (make-temp-name (expand-file-name "emacs-pkg-" temporary-file-directory))))
-                    (package-activate-all))
-                  t))
-         (package-activate-all)
-         (unless (package-installed-p 'arch)
-           (unless (bound-and-true-p package-archive-contents)
-             (package-refresh-contents))
-           (package-install 'arch))
-         (unless (featurep 'arch-elpa-bootstrap)
-           (require 'arch-elpa-bootstrap))
-         (arch-elpa-register-groups)
-         (arch-elpa-install-packages :sync t)))
+       (dlet ((warning-inhibit-types
+               (cons '(files missing-lexbind-cookie)
+                     (bound-and-true-p warning-inhibit-types))))
+         (unless (condition-case nil
+                     (let ((load-prefer-newer nil))
+                       (load (file-name-sans-extension package-quickstart-file) t t))
+                   (error
+                    ;; `arch-elpa-bootstrap' is not loaded yet; its `defvar' keeps this.
+                    (setq arch-elpa-quickstart-rebuild-needed t)
+                    (dlet ((package-quickstart nil)
+                           (package-quickstart-file
+                            (make-temp-name (expand-file-name "emacs-pkg-" temporary-file-directory))))
+                      (package-activate-all))
+                    t))
+           (package-activate-all)
+           (unless (package-installed-p 'arch)
+             (unless (bound-and-true-p package-archive-contents)
+               (package-refresh-contents))
+             (package-install 'arch))
+           (unless (featurep 'arch-elpa-bootstrap)
+             (require 'arch-elpa-bootstrap))
+           (arch-elpa-register-groups)
+           (arch-elpa-install-packages :sync t))))
 
      (bootstrap-initialize-packages))
 
