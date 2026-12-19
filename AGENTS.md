@@ -102,12 +102,12 @@ Lexical binding is mandatory on every file.
 
 ## Performance
 
-- Profile first (`M-x profiler-start`/`-report` or `--with-slow-op-timing`) before adding
-  deferral complexity. Don't optimize speculatively.
-- Wrap `require` and slow ops in `with-slow-op-timer` (no-op unless `slow-op-reporting`,
-  set by `--with-slow-op-timing`).
+- Profile first (`M-x profiler-start`/`-report` or `--with-init-timing` / `logx-view`)
+  before adding deferral complexity. Don't optimize speculatively.
+- Wrap `require` and timed ops with `logx-time` (using `logx-compile-time-level` to
+  compile out to zero runtime cost in normal builds).
 - Don't `advice-add` on hot paths (`run-hooks`, etc.) outside active debugging; gate behind
-  the slow-op flag.
+  `init-file-debug` or `logx` debug flags.
 - Non-urgent disk writes (desktop/abbrev save) go on `run-with-idle-timer`, not
   `after-save-hook` — idle timers don't fire mid-keypress.
 
