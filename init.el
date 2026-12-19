@@ -9,22 +9,13 @@
 
 (eval-when-compile
   (when (bound-and-true-p byte-compile-current-file)
-    (require 'early-init (expand-file-name "early-init" user-emacs-directory))
+    (require 'logx)
     (require 'clix)
-    (require 'logx))
-  (defmacro init--time (phase msg &rest body)
-    "Measure init PHASE MSG with compile-only `logx-time' when available."
-    (declare (indent 2) (debug t))
-    (if (fboundp 'logx-time)
-        (macroexpand `(logx-time (:cat 'init :level :debug :compile-only t
-                                  :phase ',phase :msg ,msg)
-                        ,@body))
-      (ignore phase msg)
-      (cons 'progn body))))
+    (require 'early-init (expand-file-name "early-init" user-emacs-directory))))
 
 (with-gc-suppressed
- (init--time all "<init> [site] all"
-   (init--time package-init "<init> [local] [package] initialization"
+ (with-init-timing 'all "<init> [site] all"
+   (with-init-timing 'package-init "<init> [local] [package] initialization"
      (setq package-archives
            '(("melpa" . "https://melpa.org/packages/")
              ("elpaish" . "https://tychoish.github.io/elpaish/snapshot/")
@@ -62,7 +53,7 @@
 
      (bootstrap-initialize-packages))
 
-   (init--time config "<init> [bootstrap] apply configuration"
+   (with-init-timing 'config "<init> [bootstrap] apply configuration"
      (setq sprite-state-locks-enabled t)
      (setq sprite-state-auto-save-enabled t)
      (setq sprite-state-desktop-enabled t)
@@ -171,7 +162,7 @@
      (add-hook 'emacs-startup-hook #'sprite-startup-mark-complete 97)
      (add-hook 'emacs-startup-hook #'sprite-startup-run 98))
 
-   (init--time cli-flags "<init> [cli] register flags"
+   (with-init-timing 'cli-flags "<init> [cli] register flags"
      (require 'clix)
 
      (defun init--enable-timing ()
@@ -219,7 +210,7 @@
       :final t))
 
    ;; load the user/*.el files
-   (init--time user-conf "<init> [user] load files"
+   (with-init-timing 'user-conf "<init> [user] load files"
      (sprite-state-load-site-conf-from-directory))))
 
 (provide 'init)

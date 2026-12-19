@@ -1,7 +1,7 @@
 ;;; early-init.el --- GC suppression, native-comp, frame defaults -*- lexical-binding: t; no-byte-compile: t; -*-
 
 ;;; Commentary:
-;; Macro utilities for startup optimization (`with-gc-suppressed'),
+;; Macro utilities for startup optimization (`with-gc-suppressed', `with-init-timing'),
 ;; native compilation settings, and early frame configuration.
 
 ;;; Code:
@@ -29,6 +29,16 @@ Defers cleanup to an idle timer after execution completes."
      (prog1
 	 (progn ,@body)
        (bootstrap-schedule-idle-gc 8))))
+
+(defmacro with-init-timing (phase msg &rest body)
+  "Measure init PHASE MSG with compile-only `logx-time' when available."
+  (declare (indent 2) (debug t))
+  (if (fboundp 'logx-time)
+      (macroexpand `(logx-time (:cat 'init :level :debug :compile-only t
+                                :phase ,phase :msg ,msg)
+                      ,@body))
+    (ignore phase msg)
+    (cons 'progn body)))
 
 (setq user-emacs-directory (expand-file-name user-emacs-directory))
 
