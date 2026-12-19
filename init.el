@@ -24,11 +24,30 @@
                 '("clix" "logx"))))
     (require 'clix)
     (require 'logx)
-    (require 'early-init (expand-file-name "early-init" user-emacs-directory))))
+    (require 'early-init (expand-file-name "early-init" user-emacs-directory)))
+
+  (defmacro init--with-timer (name &rest body)
+    "Capture NAME timing via compile-time `logx-time' when `logx' is loaded.
+In normal compilation `logx-compile-time-level' defaults to `notice',
+so forms compile directly to `(progn ,@body)' with zero runtime overhead.
+When interpreted without `logx', also expands to `(progn ,@body)'."
+    (declare (indent 1) (debug t))
+    (if (fboundp 'logx-time)
+        (let ((logx-compile-time-level
+               (or (and (boundp 'logx-compile-time-level)
+                        logx-compile-time-level)
+                   (if (or init-file-debug
+                           (member "--with-init-timing" command-line-args))
+                       'debug
+                     'notice))))
+          (macroexpand
+           `(logx-time (:cat 'init :level :debug :msg ,name)
+              ,@body)))
+      `(progn ,@body))))
 
 (with-gc-suppressed
- (with-slow-op-timer "<init> [site] all"
-   (with-slow-op-timer "<init> [local] [package] initialization"
+ (init--with-timer "<init> [site] all"
+   (init--with-timer "<init> [local] [package] initialization"
      (setq package-archives
            '(("melpa" . "https://melpa.org/packages/")
              ("elpaish" . "https://tychoish.github.io/elpaish/snapshot/")
@@ -63,9 +82,7 @@
 
      (bootstrap-initialize-packages))
 
-   (with-slow-op-timer "<init> [bootstrap] apply configuration"
-     (setq sprite-slow-op-reporting slow-op-reporting)
-     (setq sprite-slow-op-threshold slow-op-threshold)
+   (init--with-timer "<init> [bootstrap] apply configuration"
      (setq sprite-state-locks-enabled t)
      (setq sprite-state-auto-save-enabled t)
      (setq sprite-state-desktop-enabled t)
@@ -174,14 +191,17 @@
      (add-hook 'emacs-startup-hook #'sprite-startup-mark-complete 97)
      (add-hook 'emacs-startup-hook #'sprite-startup-run 98))
 
-   (with-slow-op-timer "<init> [cli] register flags"
+   (init--with-timer "<init> [cli] register flags"
      (require 'clix)
 
      (register-clix-flag
-      slow-op-timing
-      :flag "--with-slow-op-timing"
-      :doc "Enable slow operation timing."
-      :consume nil)
+      init-timing
+      :flag "--with-init-timing"
+      :doc "Enable `logx' debug timing for `sprite' operations."
+      :consume nil
+      :action (progn
+                (require 'logx)
+                (logx-set-category-level 'sprite 'debug)))
 
      (register-clix-flag
       sprite-id
@@ -208,7 +228,7 @@
       :final t))
 
    ;; load the user/*.el files
-   (with-slow-op-timer "<init> [user] load files"
+   (init--with-timer "<init> [user] load files"
      (sprite-state-load-site-conf-from-directory))))
 
 (provide 'init)

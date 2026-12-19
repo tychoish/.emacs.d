@@ -60,23 +60,46 @@
   (seq-do (lambda (feature) (should (require feature)))
           '(sprite cmdr arch-elpa-bootstrap clix)))
 
-(ert-deftest init-integration/with-slow-op-timer-compiles-out-via-logx ()
-  "`with-slow-op-timer' delegates to compile-time `logx-time' and compiles to `progn'."
-  (require 'logx)
-  (let ((slow-op-reporting nil)
-        (logx-compile-time-level nil))
-    (let ((expanded (macroexpand '(with-slow-op-timer "test-op" (+ 1 2)))))
-      (should (equal expanded '(progn (+ 1 2))))
-      (should-not (memq 'logx--emit-event (flatten-tree expanded))))))
+(ert-deftest init-integration/no-with-slow-op-timer ()
+  "Legacy `with-slow-op-timer' is removed from `early-init.el'."
+  (let ((early (expand-file-name "early-init.el" user-emacs-directory)))
+    (should-not (equal (symbol-file 'with-slow-op-timer 'defun) early))
+    (with-temp-buffer
+      (insert-file-contents early)
+      (should-not (re-search-forward "with-slow-op-timer\\|slow-op-reporting\\|slow-op-threshold" nil t)))))
 
-(ert-deftest init-integration/xtd-macro-does-not-redefine-slow-op-timer ()
-  "Requiring `xtd-macro' from source does not define or shadow `with-slow-op-timer'."
-  (let ((xtd-dir (expand-file-name "~/src/xtdlib")))
-    (skip-unless (file-directory-p xtd-dir))
-    (let ((orig (symbol-function 'with-slow-op-timer))
-          (load-path (cons xtd-dir load-path)))
-      (load (expand-file-name "xtd-macro.el" xtd-dir) nil t)
-      (should (eq (symbol-function 'with-slow-op-timer) orig)))))
+(ert-deftest init-integration/init-compiles-zero-cost-logx-by-default ()
+  "Compiling `init.el' in normal mode emits zero `logx' timing calls."
+  (let* ((tmp-el (make-temp-file "init-compile-check-" nil ".el"))
+         (tmp-elc (concat tmp-el "c"))
+         (logx-compile-time-level nil))
+    (unwind-protect
+        (progn
+          (copy-file (expand-file-name "init.el" user-emacs-directory) tmp-el t)
+          (byte-compile-file tmp-el)
+          (should (file-exists-p tmp-elc))
+          (with-temp-buffer
+            (insert-file-contents tmp-elc)
+            (should-not (re-search-forward "logx--emit-event\\|logx--level-enabled-p\\|with-slow-op" nil t))))
+      (when (file-exists-p tmp-el) (delete-file tmp-el))
+      (when (file-exists-p tmp-elc) (delete-file tmp-elc)))))
+
+(ert-deftest init-integration/init-compiles-with-logx-timing-when-debug ()
+  "Compiling `init.el' with `logx-compile-time-level' set to `debug' emits `logx' init telemetry."
+  (require 'logx)
+  (let* ((tmp-el (make-temp-file "init-compile-debug-" nil ".el"))
+         (tmp-elc (concat tmp-el "c"))
+         (logx-compile-time-level 'debug))
+    (unwind-protect
+        (progn
+          (copy-file (expand-file-name "init.el" user-emacs-directory) tmp-el t)
+          (byte-compile-file tmp-el)
+          (should (file-exists-p tmp-elc))
+          (with-temp-buffer
+            (insert-file-contents tmp-elc)
+            (should (search-forward "logx--emit-event" nil t))))
+      (when (file-exists-p tmp-el) (delete-file tmp-el))
+      (when (file-exists-p tmp-elc) (delete-file tmp-elc)))))
 
 (provide 'test-init-integration)
 ;;; test-init-integration.el ends here

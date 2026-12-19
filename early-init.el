@@ -1,7 +1,7 @@
 ;;; early-init.el --- GC suppression, native-comp, frame defaults -*- lexical-binding: t; no-byte-compile: t; -*-
 
 ;;; Commentary:
-;; Macro utilities for startup optimization (with-gc-suppressed, with-slow-op-timer, etc.),
+;; Macro utilities for startup optimization (`with-gc-suppressed'),
 ;; native compilation settings, and early frame configuration.
 
 ;;; Code:
@@ -29,40 +29,6 @@ Defers cleanup to an idle timer after execution completes."
      (prog1
 	 (progn ,@body)
        (bootstrap-schedule-idle-gc 8))))
-
-(defvar slow-op-reporting (and (member "--with-slow-op-timing" command-line-args) t)
-  "When non-nil, `with-slow-op-timer' logs any operation that exceeds
-`slow-op-threshold'.")
-
-(defvar slow-op-threshold 0.001
-  "Minimum duration in seconds for `with-slow-op-timer' to emit a log message.")
-
-(defmacro with-slow-op-timer (name &rest body)
-  "Report NAME when BODY exceeds `slow-op-threshold'.
-When `logx-time' is bound at macro-expansion time (such as when compiling
-`init.el' with `logx' loaded in `eval-when-compile'), expands via
-`logx-time' with `logx-compile-time-level' set to `notice' unless
-`slow-op-reporting' is non-nil, compiling out to `(progn ,@body)' with
-zero runtime `logx' impact.  Without `logx-time', expands to
-`(progn ,@body)' unless `slow-op-reporting' is non-nil."
-  (declare (indent defun) (debug t))
-  (if (fboundp 'logx-time)
-      (let ((logx-compile-time-level
-             (or (and (boundp 'logx-compile-time-level)
-                      logx-compile-time-level)
-                 (if slow-op-reporting 'debug 'notice))))
-        (macroexpand
-         `(logx-time (:cat 'init :level :debug :msg ,name :threshold slow-op-threshold)
-            ,@body)))
-    (if (not slow-op-reporting)
-        `(progn ,@body)
-      `(let* ((time (current-time))
-              (return-value (let ((inhibit-message t)) ,@body))
-              (duration (time-to-seconds (time-since time))))
-         (when (> duration slow-op-threshold)
-           (let ((inhibit-message t))
-             (message "[op]: %s: %.3fs" ,name duration)))
-         return-value))))
 
 (setq user-emacs-directory (expand-file-name user-emacs-directory))
 
