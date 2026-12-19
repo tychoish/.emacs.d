@@ -165,25 +165,15 @@
    (with-init-timing 'cli-flags "<init> [cli] register flags"
      (require 'clix)
 
-     (defun init--enable-timing ()
-       "Enable `logx' debug timing for `sprite' and `init' operations."
-       (require 'logx)
-       (logx-set-category-level 'sprite 'debug)
-       (logx-set-category-level 'init 'debug))
-
      (register-clix-flag
       init-timing
       :flag "--with-init-timing"
-      :doc "Enable `logx' debug timing for `sprite' operations."
+      :doc "Enable `logx' debug timing for `sprite' and `init' operations."
       :consume nil
-      :action (init--enable-timing))
-
-     (register-clix-flag
-      slow-op-timing
-      :flag "--with-slow-op-timing"
-      :doc "Alias for `--with-init-timing'."
-      :consume nil
-      :action (init--enable-timing))
+      :action (progn
+                (require 'logx)
+                (logx-set-category-level 'sprite 'debug)
+                (logx-set-category-level 'init 'debug)))
 
      (register-clix-flag
       sprite-id

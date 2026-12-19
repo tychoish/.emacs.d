@@ -137,10 +137,10 @@
           (should (equal (read (current-buffer)) '(t t t t t))))))))
 
 (ert-deftest init-integration/timing-cli-flags-registered ()
-  "Both `--with-init-timing' and `--with-slow-op-timing' are registered."
+  "`--with-init-timing' is registered and `--with-slow-op-timing' is removed."
   (require 'clix)
   (should (equal (nth 1 (assq 'init-timing clix--entries)) "--with-init-timing"))
-  (should (equal (nth 1 (assq 'slow-op-timing clix--entries)) "--with-slow-op-timing")))
+  (should-not (assq 'slow-op-timing clix--entries)))
 
 (provide 'test-init-integration)
 ;;; test-init-integration.el ends here
