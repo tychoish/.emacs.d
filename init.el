@@ -9,7 +9,21 @@
 
 (eval-when-compile
   (when (bound-and-true-p byte-compile-current-file)
+    (require 'seq)
+    (let ((elpa-dir (expand-file-name "elpa" user-emacs-directory)))
+      (when (file-directory-p elpa-dir)
+        (seq-do (lambda (pkg)
+                  (unless (locate-library pkg)
+                    (when-let* ((pkg-dir (car (sort (seq-filter
+                                                     #'file-directory-p
+                                                     (directory-files
+                                                      elpa-dir t
+                                                      (format "\\`%s-[0-9]" (regexp-quote pkg))))
+                                                    #'string>))))
+                      (add-to-list 'load-path pkg-dir))))
+                '("clix" "logx"))))
     (require 'clix)
+    (require 'logx)
     (require 'early-init (expand-file-name "early-init" user-emacs-directory))))
 
 (with-gc-suppressed
