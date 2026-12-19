@@ -70,6 +70,10 @@
 
 (ert-deftest init-integration/init-compiles-zero-cost-logx-by-default ()
   "Compiling `init.el' in normal mode emits zero `logx' timing calls."
+  (require 'logx)
+  (skip-unless (equal (let ((logx-compile-time-level nil))
+                        (macroexpand '(logx-time (:level :debug :compile-only t :msg "x") 1)))
+                      '(progn 1)))
   (let* ((tmp-el (make-temp-file "init-compile-check-" nil ".el"))
          (tmp-elc (concat tmp-el "c"))
          (logx-compile-time-level nil))
@@ -80,7 +84,7 @@
           (should (file-exists-p tmp-elc))
           (with-temp-buffer
             (insert-file-contents tmp-elc)
-            (should-not (re-search-forward "logx--emit-event\\|logx--level-enabled-p\\|with-slow-op" nil t))))
+            (should-not (re-search-forward "logx--emit-event\\|logx--level-enabled-p\\|with-slow-op-timer" nil t))))
       (when (file-exists-p tmp-el) (delete-file tmp-el))
       (when (file-exists-p tmp-elc) (delete-file tmp-elc)))))
 
@@ -131,6 +135,12 @@
           (goto-char (point-max))
           (backward-sexp 1)
           (should (equal (read (current-buffer)) '(t t t t t))))))))
+
+(ert-deftest init-integration/timing-cli-flags-registered ()
+  "Both `--with-init-timing' and `--with-slow-op-timing' are registered."
+  (require 'clix)
+  (should (equal (nth 1 (assq 'init-timing clix--entries)) "--with-init-timing"))
+  (should (equal (nth 1 (assq 'slow-op-timing clix--entries)) "--with-slow-op-timing")))
 
 (provide 'test-init-integration)
 ;;; test-init-integration.el ends here

@@ -9,45 +9,22 @@
 
 (eval-when-compile
   (when (bound-and-true-p byte-compile-current-file)
-    (require 'seq)
-    (let ((elpa-dir (expand-file-name "elpa" user-emacs-directory)))
-      (when (file-directory-p elpa-dir)
-        (seq-do (lambda (pkg)
-                  (unless (locate-library pkg)
-                    (when-let* ((pkg-dir (car (sort (seq-filter
-                                                     #'file-directory-p
-                                                     (directory-files
-                                                      elpa-dir t
-                                                      (format "\\`%s-[0-9]" (regexp-quote pkg))))
-                                                    #'string>))))
-                      (add-to-list 'load-path pkg-dir))))
-                '("clix" "logx"))))
+    (require 'early-init (expand-file-name "early-init" user-emacs-directory))
     (require 'clix)
-    (require 'logx)
-    (require 'early-init (expand-file-name "early-init" user-emacs-directory)))
-
-  (defmacro init--with-timer (name &rest body)
-    "Capture NAME timing via compile-time `logx-time' when `logx' is loaded.
-In normal compilation `logx-compile-time-level' defaults to `notice',
-so forms compile directly to `(progn ,@body)' with zero runtime overhead.
-When interpreted without `logx', also expands to `(progn ,@body)'."
-    (declare (indent 1) (debug t))
+    (require 'logx))
+  (defmacro init--time (phase msg &rest body)
+    "Measure init PHASE MSG with compile-only `logx-time' when available."
+    (declare (indent 2) (debug t))
     (if (fboundp 'logx-time)
-        (let ((logx-compile-time-level
-               (or (and (boundp 'logx-compile-time-level)
-                        logx-compile-time-level)
-                   (if (or init-file-debug
-                           (member "--with-init-timing" command-line-args))
-                       'debug
-                     'notice))))
-          (macroexpand
-           `(logx-time (:cat 'init :level :debug :msg ,name)
-              ,@body)))
-      `(progn ,@body))))
+        (macroexpand `(logx-time (:cat 'init :level :debug :compile-only t
+                                  :phase ',phase :msg ,msg)
+                        ,@body))
+      (ignore phase msg)
+      (cons 'progn body))))
 
 (with-gc-suppressed
- (init--with-timer "<init> [site] all"
-   (init--with-timer "<init> [local] [package] initialization"
+ (init--time all "<init> [site] all"
+   (init--time package-init "<init> [local] [package] initialization"
      (setq package-archives
            '(("melpa" . "https://melpa.org/packages/")
              ("elpaish" . "https://tychoish.github.io/elpaish/snapshot/")
@@ -85,7 +62,7 @@ When interpreted without `logx', also expands to `(progn ,@body)'."
 
      (bootstrap-initialize-packages))
 
-   (init--with-timer "<init> [bootstrap] apply configuration"
+   (init--time config "<init> [bootstrap] apply configuration"
      (setq sprite-state-locks-enabled t)
      (setq sprite-state-auto-save-enabled t)
      (setq sprite-state-desktop-enabled t)
@@ -194,17 +171,28 @@ When interpreted without `logx', also expands to `(progn ,@body)'."
      (add-hook 'emacs-startup-hook #'sprite-startup-mark-complete 97)
      (add-hook 'emacs-startup-hook #'sprite-startup-run 98))
 
-   (init--with-timer "<init> [cli] register flags"
+   (init--time cli-flags "<init> [cli] register flags"
      (require 'clix)
+
+     (defun init--enable-timing ()
+       "Enable `logx' debug timing for `sprite' and `init' operations."
+       (require 'logx)
+       (logx-set-category-level 'sprite 'debug)
+       (logx-set-category-level 'init 'debug))
 
      (register-clix-flag
       init-timing
       :flag "--with-init-timing"
       :doc "Enable `logx' debug timing for `sprite' operations."
       :consume nil
-      :action (progn
-                (require 'logx)
-                (logx-set-category-level 'sprite 'debug)))
+      :action (init--enable-timing))
+
+     (register-clix-flag
+      slow-op-timing
+      :flag "--with-slow-op-timing"
+      :doc "Alias for `--with-init-timing'."
+      :consume nil
+      :action (init--enable-timing))
 
      (register-clix-flag
       sprite-id
@@ -231,7 +219,7 @@ When interpreted without `logx', also expands to `(progn ,@body)'."
       :final t))
 
    ;; load the user/*.el files
-   (init--with-timer "<init> [user] load files"
+   (init--time user-conf "<init> [user] load files"
      (sprite-state-load-site-conf-from-directory))))
 
 (provide 'init)
