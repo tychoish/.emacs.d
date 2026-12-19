@@ -1,8 +1,7 @@
-;;; test-setup-packages.el --- Tests for package catalogs in bootstrap.el -*- lexical-binding: t; no-byte-compile: t; -*-
+;;; test-setup-packages.el --- Tests for package catalogs -*- lexical-binding: t; no-byte-compile: t; -*-
 
 (require 'ert)
 (require 'seq)
-(require 'bootstrap)
 (require 'arch-elpa-bootstrap)
 
 (defun test-setup-packages--get-upgrade-list ()

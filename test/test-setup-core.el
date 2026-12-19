@@ -228,7 +228,6 @@ correctly and reads from the minibuffer using the candidate's command."
 
 (ert-deftest tychoish-core/agent-shell-mcpkit-bridge-startup ()
   "Agent shell activation hook enables the MCPKit bridge."
-  (require 'bootstrap)
   (should (memq 'cmdr-agent-shell-mcpkit-setup
                 (cmdr-spec-activate-hook (cmdr-spec-get 'agent-shell)))))
 
