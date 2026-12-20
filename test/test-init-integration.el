@@ -52,7 +52,8 @@
   "Startup lifecycle hooks are owned by sprite/cmdr and registered by init.el."
   (should (memq #'sprite-startup-run emacs-startup-hook))
   (should (memq #'sprite-startup-mark-complete emacs-startup-hook))
-  (should (memq #'sprite-state-set-up-custom-file after-init-hook))
+  (should-not (memq #'sprite-state-set-up-custom-file after-init-hook))
+  (should (string-suffix-p "custom.el" custom-file))
   (should (memq #'cmdr-frame-apply-silent-startup after-init-hook)))
 
 (ert-deftest init-integration/core-packages-load ()
@@ -71,6 +72,7 @@
 (ert-deftest init-integration/init-compiles-zero-cost-logx-by-default ()
   "Compiling `init.el' in normal mode emits zero `logx' timing calls."
   (require 'logx)
+  (require 'early-init (expand-file-name "early-init" user-emacs-directory))
   (skip-unless (equal (let ((logx-compile-time-level nil))
                         (macroexpand '(logx-time (:level :debug :compile-only t :msg "x") 1)))
                       '(progn 1)))
@@ -88,25 +90,8 @@
       (when (file-exists-p tmp-el) (delete-file tmp-el))
       (when (file-exists-p tmp-elc) (delete-file tmp-elc)))))
 
-(ert-deftest init-integration/init-compiles-with-logx-timing-when-debug ()
-  "Compiling `init.el' with `logx-compile-time-level' set to `debug' emits `logx' init telemetry."
-  (require 'logx)
-  (let* ((tmp-el (make-temp-file "init-compile-debug-" nil ".el"))
-         (tmp-elc (concat tmp-el "c"))
-         (logx-compile-time-level 'debug))
-    (unwind-protect
-        (progn
-          (copy-file (expand-file-name "init.el" user-emacs-directory) tmp-el t)
-          (byte-compile-file tmp-el)
-          (should (file-exists-p tmp-elc))
-          (with-temp-buffer
-            (insert-file-contents tmp-elc)
-            (should (search-forward "logx--emit-event" nil t))))
-      (when (file-exists-p tmp-el) (delete-file tmp-el))
-      (when (file-exists-p tmp-elc) (delete-file tmp-elc)))))
-
 (ert-deftest init-integration/quickstart-fallback-binds-dynamically ()
-  "Quickstart fallback binds `package-quickstart' dynamically so activation succeeds."
+  "Quickstart fallback binds `package-quickstart-file' dynamically so activation succeeds."
   (let* ((emacs (expand-file-name invocation-name invocation-directory))
          (eval-form
           (prin1-to-string
@@ -141,6 +126,28 @@
   (require 'clix)
   (should (equal (nth 1 (assq 'init-timing clix--entries)) "--with-init-timing"))
   (should-not (assq 'slow-op-timing clix--entries)))
+
+(ert-deftest init-integration/with-init-timing-captures-early-events ()
+  "`with-init-timing' captures `'init' phase durations when enabled."
+  (require 'logx)
+  (let ((bootstrap--init-timing-enabled t)
+        (bootstrap--init-timing-events nil)
+        (logx-category-levels nil)
+        (received nil))
+    (logx-register-subscriber 'init-timing-test-sub (lambda (ev) (push ev received)))
+    (unwind-protect
+        (progn
+          (eval '(with-init-timing 'test-phase "testing early timing" (+ 1 2)))
+          (should (= (length bootstrap--init-timing-events) 1))
+          (bootstrap-flush-init-timing)
+          (should-not bootstrap--init-timing-events)
+          (should (= (length received) 1))
+          (let ((ev (car received)))
+            (should (eq (plist-get ev :cat) 'init))
+            (should (equal (plist-get ev :msg) "testing early timing"))
+            (should (eq (plist-get (plist-get ev :data) :phase) 'test-phase))
+            (should (numberp (plist-get (plist-get ev :data) :duration_s)))))
+      (logx-unregister-subscriber 'init-timing-test-sub))))
 
 (provide 'test-init-integration)
 ;;; test-init-integration.el ends here

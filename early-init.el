@@ -30,15 +30,32 @@ Defers cleanup to an idle timer after execution completes."
 	 (progn ,@body)
        (bootstrap-schedule-idle-gc 8))))
 
+(defvar bootstrap--init-timing-enabled (member "--with-init-timing" command-line-args)
+  "Non-nil when `--with-init-timing' was passed on the command line.")
+
+(defvar bootstrap--init-timing-events nil
+  "Init phase timings collected before `logx' is available.")
+
+(defun bootstrap-flush-init-timing ()
+  "Emit recorded `bootstrap--init-timing-events' to `logx' and clear them."
+  (when-let* ((events (nreverse bootstrap--init-timing-events)))
+    (setq bootstrap--init-timing-events nil)
+    (when (fboundp 'logx-set-category-level)
+      (logx-set-category-level 'init 'debug)
+      (seq-do (pcase-lambda (`(,phase ,msg ,dur))
+                (logx-debug :cat 'init :msg msg :phase phase :duration_s dur))
+              events))))
+
 (defmacro with-init-timing (phase msg &rest body)
-  "Measure init PHASE MSG with compile-only `logx-time' when available."
+  "Measure init PHASE MSG when `--with-init-timing' is enabled."
   (declare (indent 2) (debug t))
-  (if (fboundp 'logx-time)
-      (macroexpand `(logx-time (:cat 'init :level :debug :compile-only t
-                                :phase ,phase :msg ,msg)
-                      ,@body))
-    (ignore phase msg)
-    (cons 'progn body)))
+  (let ((start (make-symbol "start")))
+    `(if bootstrap--init-timing-enabled
+         (let ((,start (current-time)))
+           (prog1 (progn ,@body)
+             (push (list ,phase ,msg (float-time (time-since ,start)))
+                   bootstrap--init-timing-events)))
+       ,@body)))
 
 (setq user-emacs-directory (expand-file-name user-emacs-directory))
 
@@ -76,6 +93,8 @@ Defers cleanup to an idle timer after execution completes."
   (setq native-comp-async-report-warnings-errors nil)
   (setq native-comp-jit-compilation nil)
   (setq native-compile-prune-cache t))
+
+(add-hook 'after-init-hook #'bootstrap-flush-init-timing)
 
 (provide 'early-init)
 ;;; early-init.el ends here

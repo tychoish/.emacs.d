@@ -7,12 +7,6 @@
 
 ;;; Code:
 
-(eval-when-compile
-  (when (bound-and-true-p byte-compile-current-file)
-    (require 'logx)
-    (require 'clix)
-    (require 'early-init (expand-file-name "early-init" user-emacs-directory))))
-
 (with-gc-suppressed
  (with-init-timing 'all "<init> [site] all"
    (with-init-timing 'package-init "<init> [local] [package] initialization"
@@ -24,73 +18,8 @@
 
      (setq package-quickstart-file (expand-file-name "state/package-quickstart.el" user-emacs-directory))
      (setq package-archive-priorities '(("elpaish" . 100) ("melpa" . 99) ("nongnu" . 50) ("gnu" . 25)))
-
-     (defun bootstrap-initialize-packages ()
-       "Initialize packages from quickstart file, or perform cold bootstrap."
-       (dlet ((warning-inhibit-types
-               (cons '(files missing-lexbind-cookie)
-                     (bound-and-true-p warning-inhibit-types))))
-         (unless (condition-case nil
-                     (let ((load-prefer-newer nil))
-                       (load (file-name-sans-extension package-quickstart-file) t t))
-                   (error
-                    ;; `arch-elpa-bootstrap' is not loaded yet; its `defvar' keeps this.
-                    (setq arch-elpa-quickstart-rebuild-needed t)
-                    (dlet ((package-quickstart nil)
-                           (package-quickstart-file
-                            (make-temp-name (expand-file-name "emacs-pkg-" temporary-file-directory))))
-                      (package-activate-all))
-                    t))
-           (package-activate-all)
-           (unless (package-installed-p 'arch)
-             (unless (bound-and-true-p package-archive-contents)
-               (package-refresh-contents))
-             (package-install 'arch))
-           (unless (featurep 'arch-elpa-bootstrap)
-             (require 'arch-elpa-bootstrap))
-           (arch-elpa-register-groups)
-           (arch-elpa-install-packages :sync t))))
-
-     (bootstrap-initialize-packages))
-
-   (with-init-timing 'config "<init> [bootstrap] apply configuration"
      (setq sprite-state-locks-enabled t)
      (setq sprite-state-auto-save-enabled t)
-     (setq sprite-state-desktop-enabled t)
-     (setq sprite-state-desktop-deferred t)
-     (setq sprite-state-desktop-restore-style 'staged)
-     (setq sprite-desktop-eager-count 1)
-     (setq sprite-state-recentf-enabled t)
-     (setq sprite-state-enabled-commands '(downcase-region narrow-to-region upcase-region list-timers list-threads dired-find-alternate-file))
-
-     (setq mcpkit-instance-name-function #'sprite-instance-name)
-     (setq cmdr-opt-in-specs '(defaults windows display browser docs buffers))
-     (setq cmdr-frame-silent-startup t)
-     (setq cmdr-theme-compile t)
-
-     (setq-default indicate-empty-lines t)
-     ; (setq-default truncate-lines t)
-     (setq-default indent-tabs-mode nil)
-
-     ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-     ;; third-party package configuration
-
-     (setq alert-log-messages nil)
-     (setq alert-fade-time 15)
-
-     (setq denote-dash-default-filter '(not "journal"))
-     (setq denote-known-keywords '("project" "reference" "journal" "idea" "writing" "agent" "plan"))
-     (setq denote-explore-network-format "graphviz")
-
-     (setq agent-shell-header-style 'text)
-     (setq agent-shell-anthropic-default-session-mode-id "auto")
-     (setq agent-shell-prefer-session-resume nil) ;; prefer session/load (replay)
-     (setq agent-shell-quota-refresh-interval 300)
-     (setq gptel-cache '(system tool))
-
-     ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-     ;; state -- setup desktop/bookmarks/savehist
-     ;; hooks -- these run incrementally and lazily by sprite in `after-init-hook'
 
      (setq arch-elpa-package-groups
            '((agent-shell-libs . (acp shell-maker))
@@ -115,6 +44,66 @@
              (install-git . (gist git-link magit-gh revbufs))
              (install-handlers . (systemd yaml-pro pkgbuild-mode protobuf-mode cov undercover ninja-mode))
              (install . (aggressive-fill-paragraph))))
+
+     (defun bootstrap-initialize-packages ()
+       "Initialize packages from quickstart or cold bootstrap, configuring state."
+       (let ((warning-inhibit-types (cons '(files missing-lexbind-cookie) warning-inhibit-types)))
+         (if (condition-case nil
+                 (let ((load-prefer-newer nil))
+                   (load (file-name-sans-extension package-quickstart-file) t t))
+               (error
+                ;; `arch-elpa-bootstrap' is not loaded yet; its `defvar' keeps this.
+                (setq arch-elpa-quickstart-rebuild-needed t)
+                (let ((package-quickstart-file (make-temp-name (expand-file-name "emacs-pkg-" temporary-file-directory))))
+                  (package-activate-all))
+                t))
+             ;; then
+             (sprite-state-configure)
+           ;; else
+           (package-activate-all)
+           (package-install 'arch)
+           (sprite-state-configure)
+           (arch-elpa-register-groups)
+           (arch-elpa-install-packages :sync t))))
+
+     (bootstrap-initialize-packages))
+
+   (with-init-timing 'config "<init> [bootstrap] apply configuration"
+     (setq sprite-state-desktop-enabled t)
+     (setq sprite-state-desktop-deferred t)
+     (setq sprite-state-desktop-restore-style 'staged)
+     (setq sprite-desktop-eager-count 1)
+     (setq sprite-state-recentf-enabled t)
+     (setq sprite-state-enabled-commands '(downcase-region narrow-to-region upcase-region list-timers list-threads dired-find-alternate-file))
+
+     (setq mcpkit-instance-name-function #'sprite-instance-name)
+     (setq cmdr-opt-in-specs '(defaults windows display browser docs buffers))
+     (setq cmdr-frame-silent-startup t)
+     (setq cmdr-theme-compile t)
+
+     (setq-default indicate-empty-lines t)
+     (setq-default indent-tabs-mode nil)
+
+     ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+     ;; third-party package configuration
+
+     (setq alert-log-messages nil)
+     (setq alert-fade-time 15)
+
+     (setq denote-dash-default-filter '(not "journal"))
+     (setq denote-known-keywords '("project" "reference" "journal" "idea" "writing" "agent" "plan"))
+     (setq denote-explore-network-format "graphviz")
+     (setq denote-tree-reseq-confirmation 'hitl)
+
+     (setq agent-shell-header-style 'text)
+     (setq agent-shell-anthropic-default-session-mode-id "auto")
+     (setq agent-shell-prefer-session-resume nil) ;; prefer session/load (replay)
+     (setq agent-shell-quota-refresh-interval 300)
+     (setq gptel-cache '(system tool))
+
+     ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+     ;; state -- setup desktop/bookmarks/savehist
+     ;; hooks -- these run incrementally and lazily by sprite in `after-init-hook'
 
      (setq sprite-state-auto-mode-alist
            '(("\\.path\\'" . conf-unix-mode)
@@ -157,47 +146,9 @@
                     :interactive-only t)
              (:mode hud-modeline-mode)))
 
-     (add-hook 'after-init-hook #'sprite-state-set-up-custom-file -90)
      (add-hook 'after-init-hook #'cmdr-frame-apply-silent-startup -90)
      (add-hook 'emacs-startup-hook #'sprite-startup-mark-complete 97)
      (add-hook 'emacs-startup-hook #'sprite-startup-run 98))
-
-   (with-init-timing 'cli-flags "<init> [cli] register flags"
-     (require 'clix)
-
-     (register-clix-flag
-      init-timing
-      :flag "--with-init-timing"
-      :doc "Enable `logx' debug timing for `sprite' and `init' operations."
-      :consume nil
-      :action (progn
-                (require 'logx)
-                (logx-set-category-level 'sprite 'debug)
-                (logx-set-category-level 'init 'debug)))
-
-     (register-clix-flag
-      sprite-id
-      :flag "--id"
-      :doc "Specify Emacs instance ID for sprite."
-      :var sprite-cli-instance-id)
-
-     (register-clix-flag
-      org-exec
-      :flag "--org-exec"
-      :doc "Execute an Org file's Babel blocks."
-      :action (progn
-                (require 'org) (require 'ob) (require 'builder-tasks)
-                (builder-org-babel-execute-file clix-arg-org-exec))
-      :final t)
-
-     (register-clix-flag
-      org-exec-dir
-      :flag "--org-exec-dir"
-      :doc "Execute Org Babel blocks in a directory."
-      :action (progn
-                (require 'org) (require 'ob) (require 'builder-tasks)
-                (builder-org-babel-execute-directory clix-arg-org-exec-dir))
-      :final t))
 
    ;; load the user/*.el files
    (with-init-timing 'user-conf "<init> [user] load files"
