@@ -32,10 +32,10 @@ multi-element forms.
 
 ### cl-lib usage
 
-ONLY use `cl-defmacro`, `cl-defun`, `cl-defstruct`, `cl-defgeneric`, and `cl-defmethod`
-from cl-lib. Do **not** use `cl-flet`, `cl-labels`, `cl-loop`, `cl-some`, `cl-every`,
-`cl-find-if`, `cl-remove-if`, `cl-remove-if-not`, `cl-reduce`, or any other CL iteration
-or collection function.
+ONLY use `cl-defmacro`, `cl-defun`, `cl-defstruct`, `cl-defgeneric`, `cl-defmethod`,
+`cl-block`, and `cl-return-from` from cl-lib. Do **not** use `cl-flet`, `cl-labels`,
+`cl-loop`, `cl-some`, `cl-every`, `cl-find-if`, `cl-remove-if`, `cl-remove-if-not`,
+`cl-reduce`, or any other CL iteration or collection function.
 
 ### Hash Table Access
 
@@ -92,6 +92,10 @@ site instead. Single-use bindings add visual indirection without clarity benefit
 Exceptions: the expression is complex enough that naming it aids readability, or it
 appears in a `when-let*`/`if-let*` chain where the binding is also the nil-guard.
 
+Keep binding initializers simple: never embed `cond`, `pcase`, `while`, `seq-do`,
+nested `if`, or multi-branch (>10 line) logic directly on the RHS of a `let`/`let*`/
+`when-let*` binding. Extract a cohesive phase helper or predicate instead.
+
 ### Conditionals and Bindings
 
 Use `when-let*` and `if-let*` to flatten binding+condition chains. Avoid
@@ -137,6 +141,19 @@ Avoid nesting `if` forms. Use `cond` when there are two or more branches.
 Never write a one-line `if`. The condition, then-branch, and else-branch each get their
 own line.
 
+#### Control-flow depth and boolean predicates
+
+- Keep control-flow nesting depth <= 4 inside any function body (excluding outer
+  function-level `let`/`let*`/`with-*` wrappers). Depth >= 5 signals a need to flatten
+  with guard clauses, `cond`/`pcase`, or extracted phase helpers.
+- Extract a named predicate (`<pkg>--...-p`) instead of nesting `and`/`or`/`not` >= 3
+  levels deep or combining >= 5 conditions inline in a guard.
+- For non-error early exits, prefer flat `cond` arms or `cl-block` / `cl-return-from`
+  over wrapping the rest of the function in `(if ... (progn ... val) (let* ...))`.
+- Avoid `while` + `setq` state machines over sequences and `(setq acc
+  (append acc ...))`  accumulation; use threading macros `thread-last`
+  and `thread-first` as needed.
+
 ### Naming Conventions
 
 #### Function and variable prefixes
@@ -146,11 +163,6 @@ own line.
 | `tychoish--`           | Private implementation details; do not call from other files            |
 | `tychoish-`            | Public non-interactive functions (utilities, accessors)                 |
 | `ad:`                  | Advice functions (`:around`, `:before`, `:after` targets)               |
-| `cli/`                 | Command-line argument handlers registered with `command-line-functions` |
-
-Never define `tychoish/` functions in the `xtdlib` package (checked out separately at
-`~/src/xtdlib`, installed as an ELPA package — not a file in this repo's `lisp/`). It's a
-pure utility library with no dependency on this config's domain logic.
 
 #### Predicates
 
@@ -163,11 +175,15 @@ Use `create-toggle-functions` from `xtdlib` (`xtd-macro.el`) to generate `turn-o
 
 #### Single-use internal functions
 
-Never write a private (`--`) function that is called from exactly one place. Inline the
-body at the call site instead. Exceptions:
-- Functions passed as values: timer callbacks (`run-with-idle-timer`, `run-with-timer`),
-  advice (`advice-add`), subscription/hook registrations, dispatch table entries.
-- Functions covered by direct ERT tests.
+Never write a trivial private (`--`) wrapper (1–3 lines that merely renames a single
+call or formats a string) called from only one place — inline it at the call site.
+Named single-use `--` helpers **are** permitted and encouraged when they:
+- Reduce caller control-flow nesting below depth 5 by isolating a distinct phase
+  (validation, target resolution, dispatch, persistence),
+- Name a multi-clause boolean predicate (`-p`) with >= 3 clauses or nested logic,
+- Replace a multi-branch `if`/`cond`/`pcase`/`while` inside a `let*` binding RHS,
+- Are passed as values (timer callbacks, `advice-add`, hooks, dispatch tables), or
+- Are covered by direct ERT tests.
 
 
 ### Macros
