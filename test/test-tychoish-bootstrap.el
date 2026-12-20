@@ -124,7 +124,7 @@
   "Joins host, instance, and name with hyphens."
   (cl-letf (((symbol-function 'sprite-conf-host-and-instance)
              (lambda () (list "myhost" "solo")))
-            ((symbol-function 'f-symlink-p) (lambda (_) nil)))
+            ((symbol-function 'file-symlink-p) (lambda (_) nil)))
     (let ((user-login-name "user"))
       (should (equal "myhost-solo-eshell"
                      (sprite-state-file-prefix "eshell"))))))
@@ -133,7 +133,7 @@
   "Prefix includes login name when running as root."
   (cl-letf (((symbol-function 'sprite-conf-host-and-instance)
              (lambda () (list "myhost" "solo")))
-            ((symbol-function 'f-symlink-p) (lambda (_) nil)))
+            ((symbol-function 'file-symlink-p) (lambda (_) nil)))
     (let ((user-login-name "root"))
       (should (string-match-p "root" (sprite-state-file-prefix "bookmarks"))))))
 
@@ -141,7 +141,7 @@
   "Return value is always a string."
   (cl-letf (((symbol-function 'sprite-conf-host-and-instance)
              (lambda () (list "host" "inst")))
-            ((symbol-function 'f-symlink-p) (lambda (_) nil)))
+            ((symbol-function 'file-symlink-p) (lambda (_) nil)))
     (let ((user-login-name "user"))
       (should (stringp (sprite-state-file-prefix "test"))))))
 
@@ -149,7 +149,7 @@
   "Prefix does not produce leading, trailing, or consecutive hyphens."
   (cl-letf (((symbol-function 'sprite-conf-host-and-instance)
              (lambda () (list "host" "daemon")))
-            ((symbol-function 'f-symlink-p) (lambda (_) nil)))
+            ((symbol-function 'file-symlink-p) (lambda (_) nil)))
     (let ((user-login-name "user"))
       (let ((result (sprite-state-file-prefix "bookmarks")))
         (should-not (string-match-p "^-\\|--\\|-$" result))))))
@@ -158,7 +158,7 @@
   "The NAME argument appears in the result."
   (cl-letf (((symbol-function 'sprite-conf-host-and-instance)
              (lambda () (list "host" "inst")))
-            ((symbol-function 'f-symlink-p) (lambda (_) nil)))
+            ((symbol-function 'file-symlink-p) (lambda (_) nil)))
     (let ((user-login-name "user"))
       (should (string-match-p "recentf" (sprite-state-file-prefix "recentf"))))))
 
@@ -169,7 +169,7 @@
   "Returns a string path."
   (cl-letf (((symbol-function 'sprite-conf-host-and-instance)
              (lambda () (list "host" "inst")))
-            ((symbol-function 'f-symlink-p) (lambda (_) nil)))
+            ((symbol-function 'file-symlink-p) (lambda (_) nil)))
     (let ((user-login-name "user"))
       (should (stringp (sprite-state-path "bookmarks"))))))
 
@@ -177,7 +177,7 @@
   "Result path contains the state directory name."
   (cl-letf (((symbol-function 'sprite-conf-host-and-instance)
              (lambda () (list "host" "inst")))
-            ((symbol-function 'f-symlink-p) (lambda (_) nil)))
+            ((symbol-function 'file-symlink-p) (lambda (_) nil)))
     (let ((user-login-name "user"))
       (should (string-match-p sprite--conf-state-directory
                               (sprite-state-path "bookmarks"))))))
@@ -186,7 +186,7 @@
   "Result path is under `user-emacs-directory'."
   (cl-letf (((symbol-function 'sprite-conf-host-and-instance)
              (lambda () (list "host" "inst")))
-            ((symbol-function 'f-symlink-p) (lambda (_) nil)))
+            ((symbol-function 'file-symlink-p) (lambda (_) nil)))
     (let ((user-login-name "user"))
       (should (string-prefix-p (expand-file-name user-emacs-directory)
                                (expand-file-name (sprite-state-path "bookmarks")))))))
@@ -710,7 +710,7 @@
     (should (memq 'cmdr-theme-mode ops))
     (should (memq #'sprite-startup-mark-complete emacs-startup-hook))
     (should-not (memq #'sprite-state-set-up-custom-file after-init-hook))
-    (should (string-suffix-p "custom.el" custom-file))
+    (should (equal custom-file (sprite-state-path "custom.el")))
     (should (memq #'cmdr-frame-apply-silent-startup after-init-hook))
     (should-not (fboundp 'bootstrap-setup-custom-file))
     (should cmdr-frame-silent-startup)
@@ -1318,6 +1318,26 @@ on file load."
     (unwind-protect
         (should (arch-elpa-package-quickstart-stale-p))
       (when (file-exists-p tmp-el) (delete-file tmp-el)))))
+
+(ert-deftest bootstrap/initialize-packages-unbound-warning-inhibit-types ()
+  "Package initialization binds `warning-inhibit-types' dynamically when unbound."
+  (let ((was-bound (default-boundp 'warning-inhibit-types))
+        (saved (and (default-boundp 'warning-inhibit-types)
+                    (default-value 'warning-inhibit-types)))
+        (observed nil))
+    (unwind-protect
+        (progn
+          (makunbound 'warning-inhibit-types)
+          (cl-letf (((symbol-function 'load)
+                     (lambda (&rest _)
+                       (setq observed (bound-and-true-p warning-inhibit-types))
+                       t))
+                    ((symbol-function 'sprite-state-configure) #'ignore))
+            (bootstrap-initialize-packages))
+          (should (equal observed '((files missing-lexbind-cookie)))))
+      (if was-bound
+          (set-default 'warning-inhibit-types saved)
+        (makunbound 'warning-inhibit-types)))))
 
 (ert-deftest bootstrap/initialize-packages-loads-elc-when-present ()
   "Load precompiled quickstart .elc directly without activation or installs."

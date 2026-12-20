@@ -53,7 +53,7 @@
   (should (memq #'sprite-startup-run emacs-startup-hook))
   (should (memq #'sprite-startup-mark-complete emacs-startup-hook))
   (should-not (memq #'sprite-state-set-up-custom-file after-init-hook))
-  (should (string-suffix-p "custom.el" custom-file))
+  (should (equal custom-file (sprite-state-path "custom.el")))
   (should (memq #'cmdr-frame-apply-silent-startup after-init-hook)))
 
 (ert-deftest init-integration/core-packages-load ()
