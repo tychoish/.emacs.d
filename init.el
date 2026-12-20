@@ -47,14 +47,16 @@
 
      (defun bootstrap-initialize-packages ()
        "Initialize packages from quickstart or cold bootstrap, configuring state."
-       (let ((warning-inhibit-types (cons '(files missing-lexbind-cookie) warning-inhibit-types)))
+       (dlet ((warning-inhibit-types
+               (cons '(files missing-lexbind-cookie)
+                     (bound-and-true-p warning-inhibit-types))))
          (if (condition-case nil
                  (let ((load-prefer-newer nil))
                    (load (file-name-sans-extension package-quickstart-file) t t))
                (error
                 ;; `arch-elpa-bootstrap' is not loaded yet; its `defvar' keeps this.
                 (setq arch-elpa-quickstart-rebuild-needed t)
-                (let ((package-quickstart-file (make-temp-name (expand-file-name "emacs-pkg-" temporary-file-directory))))
+                (dlet ((package-quickstart-file (make-temp-name (expand-file-name "emacs-pkg-" temporary-file-directory))))
                   (package-activate-all))
                 t))
              ;; then
