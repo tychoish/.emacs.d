@@ -122,7 +122,8 @@ Lexical binding is mandatory on every file.
 
 ## Testing
 
-Tests live in `test/`: `M-x load-file` or `emacs -batch -l test/tychoish-test.el`. New
+Tests live in `test/`. Run them only in a dedicated sprite or an isolated batch
+process; never load or execute tests in the user's Emacs or a shared daemon. New
 utilities or DSL macros added to this repo's own `lisp/*.el` files need at least a smoke
 test. (Utilities in the separate `xtdlib` package — checked out at `~/src/xtdlib` — are
 tested in that package's own repo.) See `eglot-test-at-point.el` for test-runner
@@ -144,7 +145,7 @@ before committing.
   branches or worktrees for `.emacs.d`; commit only when the user requests it.
 - Use Conventional Commits for every commit: `type(scope): subject` or `type: subject`.
 - One concern per commit.
-- Before committing, run `elisp_validate` (via the `builder` MCP service) or the isolated
+- Before committing, run `elisp_validate` (via `builder` on a dedicated sprite) or the isolated
   test suite after your final edit — especially after moving hooks or startup operations
   between `sprite-startup-operations` and `sprite-state-mode-hooks`.
 - After changing `bootstrap.el`/`hud-mode.el`, byte-compile with
@@ -161,11 +162,17 @@ before committing.
 - **Always use a separate repository checkout** (e.g., under `~/src/` like `~/src/magit-dash`) for implementation work, bug fixes, and development updates.
 
 
-### Always use emacsclient
+### Emacs operations and test isolation
 
-Use `emacsclient` for all Emacs operations — byte-compilation, `check-parens`, ERT tests,
-arbitrary elisp. Invoke `emacs` directly only to smoke-test the whole config or rule out
-stale session state.
+Use MCPkit, or `emacsclient` when MCP is unavailable, for interactive Emacs operations.
+Run every test in an agent-owned dedicated sprite or a separate ephemeral Emacs
+process (`emacs -Q --batch` or a uniquely named `--fg-daemon`). Verify the sprite's
+identity and route to its `target_id`; stop only the sprite or daemon you started.
+Never execute ERT in the user's session or a shared agent daemon. A subprocess alone
+does not make a synchronous call safe: `builder_run_tests` with `root` and
+`elisp_validate` block their hosting daemon while waiting, so invoke them on a
+dedicated sprite, not a shared daemon. Always pass `root` to `builder_run_tests`;
+without it, that tool runs ERT in its host. For batch tests, invoke Emacs directly.
 
 ### Byte-compilation hygiene
 
@@ -181,10 +188,9 @@ pick by what you're ruling out, and don't layer one on the other:
   loaded. Returns `t`/`nil`; log lands in `*Compile-Log*`, `*builder-load-check-log*`, or
   `*builder-test-check-log*`.
 - **Sprite** (`builder-emacs-conf-sprite-byte-compile-check`, `-sprite-load-check`,
-  `-sprite-test-check`): runs in a persistent, already-running daemon instead — same
-  loaded state as this session, so it won't catch a missing `require`, but will catch this
-  session's own stale advice/redefinitions/buffer-local state. Returns a
-  `sprite-direct-promise`; reports via `alert` into the same log buffers.
+  `-sprite-test-check`): runs in a persistent daemon. For tests, use a dedicated,
+  agent-owned sprite, never the user's session or a shared agent daemon. A sprite's
+  loaded state can mask missing dependencies; use a fresh batch process to check those.
 
 ```sh
 emacsclient --eval '(builder-emacs-conf-byte-compile-and-delete-artifact "lisp/foo.el")'
