@@ -81,11 +81,11 @@
      (setq cmdr-frame-silent-startup t)
      (setq cmdr-theme-compile t)
 
-     (setq-default indicate-empty-lines t)
-     (setq-default indent-tabs-mode nil)
-
      ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
      ;; third-party package configuration
+
+     (setq-default indicate-empty-lines t)
+     (setq-default indent-tabs-mode nil)
 
      (setq alert-log-messages nil)
      (setq alert-fade-time 15)
