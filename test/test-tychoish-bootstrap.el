@@ -15,7 +15,7 @@
 (require 'overmark)
 (require 'cl-lib)
 (require 'eglox-project)
-(require 'arch-elpa-bootstrap)
+(require 'arch-elp-bootstrap)
 (require 'cmdr-ecosystem)
 (require 'cmdr-integrations)
 
@@ -849,7 +849,7 @@
               (chex-global-mode . sprite-state-start-desktop)
               (eglox-global-mode . sprite-state-start-desktop)))
     (should-not (memq 'nerd-icons-completion-mode ops))
-    (should-not (memq 'arch-elpa-refresh-package-quickstart-async ops))
+    (should-not (memq 'arch-elp-refresh-package-quickstart-async ops))
     (should-not (memq 'bootstrap-register-packages ops))
     (should-not (memq 'mcpkit-init-services ops))
     (should-not (memq 'mcpkit-agent-shell-mode ops))
@@ -878,9 +878,9 @@
                                       captured-ops)))
         (should (seq-every-p (lambda (item) (and (consp item) (plist-member item :op)))
                              captured-ops))
-        (should (< (seq-position maintenance-ops 'arch-elpa-register-groups)
-                   (seq-position maintenance-ops 'arch-elpa-install-packages)))
-        (should (memq 'arch-elpa-refresh-package-quickstart-async maintenance-ops))))))
+        (should (< (seq-position maintenance-ops 'arch-elp-register-groups)
+                   (seq-position maintenance-ops 'arch-elp-install-packages)))
+        (should (memq 'arch-elp-refresh-package-quickstart-async maintenance-ops))))))
 
 (ert-deftest bootstrap/deferred-builder-and-agent-shell-integrations ()
   "Defer task and queue loading until their respective features are used."
@@ -1161,7 +1161,7 @@ on file load."
 
 (ert-deftest bootstrap/post-late-startup-runs-package-operations-in-order ()
   "Maintenance runs package operations in order from an idle timer."
-  (arch-elpa-register-groups)
+  (arch-elp-register-groups)
   (require 'elpaish)
   (require 'sprite-batch)
   (should-not (fboundp 'bootstrap-schedule-maintenance))
@@ -1179,13 +1179,13 @@ on file load."
                    (push fn timers)
                    fn))
                 ((symbol-function 'cancel-timer) #'ignore)
-                ((symbol-function 'arch-elpa-register-groups)
+                ((symbol-function 'arch-elp-register-groups)
                  (lambda (&optional _) (push 'register order)))
-                ((symbol-function 'arch-elpa-install-packages)
+                ((symbol-function 'arch-elp-install-packages)
                  (lambda (&rest args)
                    (should (plist-get args :async))
                    (push 'install order)))
-                ((symbol-function 'arch-elpa-refresh-package-quickstart-async)
+                ((symbol-function 'arch-elp-refresh-package-quickstart-async)
                  (lambda (&optional _) (push 'refresh order)))
                 ((symbol-function 'builder-emacs-conf-native-compile-all)
                  (lambda () (push 'compile order))))
@@ -1201,9 +1201,9 @@ on file load."
           (noninteractive t))
       (cl-letf (((symbol-function 'run-with-idle-timer)
                  (lambda (&rest _) (push 'timer timers)))
-                ((symbol-function 'arch-elpa-install-packages)
+                ((symbol-function 'arch-elp-install-packages)
                  (lambda (&rest _) (push 'install order)))
-                ((symbol-function 'arch-elpa-refresh-package-quickstart-async)
+                ((symbol-function 'arch-elp-refresh-package-quickstart-async)
                  (lambda (&optional _) (push 'refresh order)))
                 ((symbol-function 'builder-emacs-conf-native-compile-all)
                  (lambda () (push 'compile order))))
@@ -1261,7 +1261,7 @@ on file load."
         (setq bootstrap--gc-idle-timer nil)))))
 
 (ert-deftest bootstrap/optimize-quickstart-transforms-correctly ()
-  "Test that arch-elpa-optimize-quickstart-file streamlines quickstart contents."
+  "Test that arch-elp-optimize-quickstart-file streamlines quickstart contents."
   (let ((tmp-file (make-temp-file "test-quickstart-" nil ".el")))
     (unwind-protect
         (progn
@@ -1272,7 +1272,7 @@ on file load."
             (insert "  (register-definition-prefixes \"pkg\" '(\"pkg-\" \"pkg/\"))\n")
             (insert "  (autoload 'pkg-fn \"pkg\" \"This is a docstring\" t)\n")
             (insert "  (provide 'pkg-autoloads)\n)\n\x0c\n"))
-          (arch-elpa-optimize-quickstart-file tmp-file)
+          (arch-elp-optimize-quickstart-file tmp-file)
           (with-temp-buffer
             (insert-file-contents tmp-file)
             (let ((content (buffer-string)))
@@ -1301,7 +1301,7 @@ on file load."
     (unwind-protect
         (progn
           (with-temp-file file (insert ";;; -*- lexical-binding: t; -*-\n(\n"))
-          (arch-elpa--package-quickstart-refresh-optimize
+          (arch-elp--package-quickstart-refresh-optimize
            (lambda () (byte-compile-file file)))
           (when-let* ((buffer (get-buffer byte-compile-log-buffer)))
             (with-current-buffer buffer
@@ -1312,11 +1312,11 @@ on file load."
 
 (ert-deftest bootstrap/package-quickstart-stale-p-detects-missing-elc ()
   "Test that stale-p returns non-nil when the .elc file is missing."
-  (require 'arch-elpa-bootstrap)
+  (require 'arch-elp-bootstrap)
   (let* ((tmp-el (make-temp-file "test-qs-" nil ".el"))
          (package-quickstart-file tmp-el))
     (unwind-protect
-        (should (arch-elpa-package-quickstart-stale-p))
+        (should (arch-elp-package-quickstart-stale-p))
       (when (file-exists-p tmp-el) (delete-file tmp-el)))))
 
 (ert-deftest bootstrap/initialize-packages-unbound-warning-inhibit-types ()
@@ -1355,8 +1355,8 @@ on file load."
                      t))
                   ((symbol-function 'package-activate-all)
                    (lambda () (ert-fail "package-activate-all should not be called")))
-                  ((symbol-function 'arch-elpa-install-packages)
-                   (lambda (&rest _) (ert-fail "arch-elpa-install-packages should not be called"))))
+                  ((symbol-function 'arch-elp-install-packages)
+                   (lambda (&rest _) (ert-fail "arch-elp-install-packages should not be called"))))
           (bootstrap-initialize-packages)
           (should (equal loaded (list (file-name-sans-extension tmp-base)))))
       (when (file-exists-p tmp-base) (delete-file tmp-base))
@@ -1367,7 +1367,7 @@ on file load."
   (let* ((source (make-temp-file "test-qs-" nil ".el"))
          (compiled (concat (file-name-sans-extension source) ".elc"))
          (package-quickstart-file source)
-         (arch-elpa-quickstart-rebuild-needed nil)
+         (arch-elp-quickstart-rebuild-needed nil)
          (loaded nil))
     (unwind-protect
         (progn
@@ -1379,15 +1379,15 @@ on file load."
                        (setq loaded file) t)))
             (bootstrap-initialize-packages)
             (should (equal loaded (file-name-sans-extension source)))
-            (should-not arch-elpa-quickstart-rebuild-needed)
-            (should (arch-elpa-package-quickstart-stale-p))))
+            (should-not arch-elp-quickstart-rebuild-needed)
+            (should (arch-elp-package-quickstart-stale-p))))
       (delete-file source)
       (delete-file compiled))))
 
 (ert-deftest bootstrap/quickstart-load-error-activates-packages ()
   "A broken quickstart is not retried and requests a rebuild."
   (let ((package-quickstart-file (make-temp-file "test-qs-" nil ".el"))
-        (arch-elpa-quickstart-rebuild-needed nil)
+        (arch-elp-quickstart-rebuild-needed nil)
         (activated nil))
     (unwind-protect
         (cl-letf (((symbol-function 'load) (lambda (&rest _) (error "broken")))
@@ -1398,7 +1398,7 @@ on file load."
                      (setq activated t))))
           (bootstrap-initialize-packages)
           (should activated)
-          (should arch-elpa-quickstart-rebuild-needed))
+          (should arch-elp-quickstart-rebuild-needed))
       (delete-file package-quickstart-file))))
 
 (ert-deftest bootstrap/quickstart-load-error-does-not-retry ()
@@ -1406,7 +1406,7 @@ on file load."
   (require 'package)
   (let ((package-quickstart-file (make-temp-file "test-qs-" nil ".el"))
         (package-activated-list nil)
-        (arch-elpa-quickstart-rebuild-needed nil)
+        (arch-elp-quickstart-rebuild-needed nil)
         (loads 0)
         (activations 0))
     (unwind-protect
@@ -1431,8 +1431,8 @@ on file load."
                      t))
                   ((symbol-function 'package-activate-all)
                    (lambda () (ert-fail "package-activate-all should not be called")))
-                  ((symbol-function 'arch-elpa-install-packages)
-                   (lambda (&rest _) (ert-fail "arch-elpa-install-packages should not be called"))))
+                  ((symbol-function 'arch-elp-install-packages)
+                   (lambda (&rest _) (ert-fail "arch-elp-install-packages should not be called"))))
           (bootstrap-initialize-packages)
           (should (equal loaded (list (file-name-sans-extension tmp-el)))))
       (when (file-exists-p tmp-el) (delete-file tmp-el)))))
@@ -1450,7 +1450,7 @@ on file load."
                (lambda (&rest _args) (ert-fail "package-refresh-contents should not be called directly")))
               ((symbol-function 'package-install)
                (lambda (pkg) (setq install-pkg pkg)))
-              ((symbol-function 'arch-elpa-install-packages)
+              ((symbol-function 'arch-elp-install-packages)
                (lambda (&rest args) (setq installed args))))
       (bootstrap-initialize-packages)
       (should activated)
@@ -1468,14 +1468,14 @@ on file load."
                (lambda (&rest _args) (ert-fail "package-refresh-contents should not be called directly")))
               ((symbol-function 'package-install)
                (lambda (pkg) (push `(package-install ,pkg) events)))
-              ((symbol-function 'arch-elpa-install-packages)
+              ((symbol-function 'arch-elp-install-packages)
                (lambda (&rest args)
-                 (push `(arch-elpa-install-packages ,@args) events))))
+                 (push `(arch-elp-install-packages ,@args) events))))
       (bootstrap-initialize-packages)
       (should (equal (reverse events)
                      '(activate-all
                        (package-install arch)
-                       (arch-elpa-install-packages :sync t)))))))
+                       (arch-elp-install-packages :sync t)))))))
 
 (ert-deftest bootstrap/set-frame-font-interactive-uses-annotated-completing-read ()
   "Interactively calling `set-frame-font' uses `annotated-completing-read-font-name'."

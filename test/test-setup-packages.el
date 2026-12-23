@@ -2,19 +2,19 @@
 
 (require 'ert)
 (require 'seq)
-(require 'arch-elpa-bootstrap)
+(require 'arch-elp-bootstrap)
 
 (defun test-setup-packages--get-upgrade-list ()
-  "Extract package symbols from all upgrade groups in `arch-elpa-package-groups'."
-  (seq-mapcat #'arch-elpa--group-packages-list
-              (seq-filter (lambda (entry) (eq (arch-elpa--group-policy entry) 'upgrade))
-                          arch-elpa-package-groups)))
+  "Extract package symbols from all upgrade groups in `arch-elp-package-groups'."
+  (seq-mapcat #'arch-elp--group-packages-list
+              (seq-filter (lambda (entry) (eq (arch-elp--group-policy entry) 'upgrade))
+                          arch-elp-package-groups)))
 
 (defun test-setup-packages--get-install-list ()
-  "Extract package symbols from install groups in `arch-elpa-package-groups'."
-  (seq-mapcat #'arch-elpa--group-packages-list
-              (seq-filter (lambda (entry) (eq (arch-elpa--group-policy entry) 'install))
-                          arch-elpa-package-groups)))
+  "Extract package symbols from install groups in `arch-elp-package-groups'."
+  (seq-mapcat #'arch-elp--group-packages-list
+              (seq-filter (lambda (entry) (eq (arch-elp--group-policy entry) 'install))
+                          arch-elp-package-groups)))
 
 (ert-deftest setup-packages/no-duplicates-in-upgrade-list ()
   "Ensure the upgrade packages catalog has no duplicate package symbols."
@@ -47,20 +47,20 @@
       (should-not (memq mod installs)))))
 
 (ert-deftest setup-packages/registration-integration ()
-  "Ensure calling `arch-elpa-register-groups' registers all packages in arch."
-  (let ((arch-elpa-packages-list nil)
-        (arch-elpa-upgrade-packages-list nil)
+  "Ensure calling `arch-elp-register-groups' registers all packages in arch."
+  (let ((arch-elp-packages-list nil)
+        (arch-elp-upgrade-packages-list nil)
         (upgrades (test-setup-packages--get-upgrade-list))
         (installs (test-setup-packages--get-install-list)))
-    (arch-elpa-register-groups)
+    (arch-elp-register-groups)
     ;; Upgrade packages must be in upgrade list and install list
-    (should (equal arch-elpa-upgrade-packages-list upgrades))
+    (should (equal arch-elp-upgrade-packages-list upgrades))
     (dolist (pkg upgrades)
-      (should (memq pkg arch-elpa-packages-list)))
+      (should (memq pkg arch-elp-packages-list)))
     ;; Install packages must be in install list but NOT upgrade list
     (dolist (pkg installs)
-      (should (memq pkg arch-elpa-packages-list))
-      (should-not (memq pkg arch-elpa-upgrade-packages-list)))))
+      (should (memq pkg arch-elp-packages-list))
+      (should-not (memq pkg arch-elp-upgrade-packages-list)))))
 
 (provide 'test-setup-packages)
 ;;; test-setup-packages.el ends here

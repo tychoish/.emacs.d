@@ -59,7 +59,7 @@
 (ert-deftest init-integration/core-packages-load ()
   "Core packages the config depends on can be required from the load path."
   (seq-do (lambda (feature) (should (require feature)))
-          '(sprite cmdr arch-elpa-bootstrap clix)))
+          '(sprite cmdr arch-elp-bootstrap clix)))
 
 (ert-deftest init-integration/no-with-slow-op-timer ()
   "Legacy `with-slow-op-timer' is removed from `early-init.el'."

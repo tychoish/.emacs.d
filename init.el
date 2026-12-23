@@ -21,7 +21,7 @@
      (setq sprite-state-locks-enabled t)
      (setq sprite-state-auto-save-enabled t)
 
-     (setq arch-elpa-package-groups
+     (setq arch-elp-package-groups
            '((agent-shell-libs . (acp shell-maker))
              (agent-shell . (agent-shell agent-shell-notifications agent-shell-queue agent-shell-workflow))
              (emax-core-libs . (sprite annotated-completing-read dashux clix logx gen xtdlib mcpkit))
@@ -54,8 +54,8 @@
                  (let ((load-prefer-newer nil))
                    (load (file-name-sans-extension package-quickstart-file) t t))
                (error
-                ;; `arch-elpa-bootstrap' is not loaded yet; its `defvar' keeps this.
-                (setq arch-elpa-quickstart-rebuild-needed t)
+                ;; `arch-elp-bootstrap' is not loaded yet; its `defvar' keeps this.
+                (setq arch-elp-quickstart-rebuild-needed t)
                 (dlet ((package-quickstart-file (make-temp-name (expand-file-name "emacs-pkg-" temporary-file-directory))))
                   (package-activate-all))
                 t))
@@ -65,8 +65,8 @@
            (package-activate-all)
            (package-install 'arch)
            (sprite-state-configure)
-           (arch-elpa-register-groups)
-           (arch-elpa-install-packages :sync t))))
+           (arch-elp-register-groups)
+           (arch-elp-install-packages :sync t))))
 
      (bootstrap-initialize-packages))
 
@@ -139,9 +139,9 @@
                      :run-after 30
                      :interactive-only t
                      :operations '((:op global-auto-revert-mode :args (1) :name "auto-revert")
-                                   (:op arch-elpa-register-groups :name "package-register")
-                                   (:op arch-elpa-install-packages :args (:async t) :name "package-install")
-                                   (:op arch-elpa-refresh-package-quickstart-async :name "package-refresh-quickstart")
+                                   (:op arch-elp-register-groups :name "package-register")
+                                   (:op arch-elp-install-packages :args (:async t) :name "package-install")
+                                   (:op arch-elp-refresh-package-quickstart-async :name "package-refresh-quickstart")
                                    (:op sprite-state-reload)
                                    (:op builder-emacs-conf-native-compile-all)))
                     :name "interactive-session-setup"
