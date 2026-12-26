@@ -89,7 +89,7 @@ Defers cleanup to an idle timer after execution completes."
         (font . "Source Code Pro-13")))
 
 (when (string-match "NATIVE_COMP" system-configuration-features)
-  (setcar native-comp-eln-load-path (expand-file-name "~/.cache/emacs/eln/"))
+  (startup-redirect-eln-cache (expand-file-name "~/.cache/emacs/eln/"))
   (setq native-comp-async-report-warnings-errors nil)
   (setq native-comp-jit-compilation nil)
   (setq native-compile-prune-cache t))
