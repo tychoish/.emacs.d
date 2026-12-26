@@ -8,11 +8,57 @@ scope:
     - annotated-completing-read
     - agent-shell-menu
     - agent-shell-queue
+    - agent-shell-notifications
+    - agent-shell-workflow
+    - arch.el
+    - builder
+    - chex
+    - clix
+    - cmdr.el
+    - code-review
+    - dashux
+    - denote-convert
+    - denote-dash
+    - denote-mcp
+    - denote-sync
+    - denote-tree
+    - diff-review
+    - eglot-test-at-point
+    - eglox
+    - elisp-ci
+    - elpaish
+    - "emacs<conf>" # ~/.emacs.d
+    - gen.el
+    - gptel-pup
+    - grepx
+    - hitl
+    - hud-modeline
+    - logx
+    - magit-dash
+    - mailx
+    - mcpkit.el
+    - minaid
+    - ollama-tailnet
+    - org-docsgen
+    - orgx
+    - overmark
+    - sprite
+    - sprite-mcp
+    - stax.el
+    - tailscale.el
+    - telega-bot
+    - telegax
+    - webx.el
 ---
 
 # Emacs Lisp Coding Rules
 
-Rules for writing and editing Emacs Lisp in this configuration.
+Rules for writing and editing Emacs Lisp in this configuration (`lisp/`, `test/`)
+and in any repository registered in `magit-dash` with the `emacs` tag (currently
+enumerated above, where `emacs<conf>` corresponds to `~/.emacs.d`; future
+repositories registered with the `emacs` tag are in scope automatically). Note
+that `code-review` and `diff-review` still require explicit user approval before
+editing per the shared git policy.
 
 ## Style
 
