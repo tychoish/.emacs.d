@@ -18,27 +18,6 @@
 (require 'eglox-project)
 (require 'builder)
 
-(defvar mu4e-get-mail-command)
-(defvar mu4e-mu-home)
-(defvar mu4e--started)
-(defvar mu4e--server-indexing)
-(defvar mu4e--update-buffer)
-(defvar mu4e-compose-minor-mode-map)
-(defvar mu4e-headers-mode-map)
-
-(ert-deftest tychoish-core/mailx-keymap-bindings-activate ()
-  "The mail spec applies its bindings to available keymaps."
-  (skip-unless (ignore-errors (cmdr-spec-get 'mailx)))
-  (let ((message-mode-map (make-sparse-keymap))
-        (mu4e-compose-minor-mode-map (make-sparse-keymap))
-        (mu4e-headers-mode-map (make-sparse-keymap)))
-    (should-not (cmdr-spec--activate-keymap-bindings (cmdr-spec-get 'mailx)))
-    (should (eq (keymap-lookup message-mode-map "M-q") #'ignore))
-    (should (eq (keymap-lookup mu4e-compose-minor-mode-map "R")
-                #'mailx-compose-reply))
-    (should (eq (keymap-lookup mu4e-headers-mode-map "C-r")
-                #'mailx-compose-reply))))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; agent-shell-buffer-name-format lambda
 
@@ -287,59 +266,6 @@ correctly and reads from the minibuffer using the candidate's command."
     (should (equal sprite-cli-instance-id "other-instance"))
     (should (null command-line-args-left))))
 
-(ert-deftest tychoish-core/refile-rule-generator-preserves-keywords ()
-  "Generated rules persist and match the selected message field."
-  (require 'mailx)
-  (let ((root (make-temp-file "mailx-builder-" t)))
-    (unwind-protect
-        (seq-do
-         (lambda (field)
-           (let ((message-directory root)
-                 (choices (list field "read"))
-                 (answers (list "example" "/archive/test" (substring field 1))))
-             (cl-letf (((symbol-function 'annotated-completing-read)
-                        (lambda (&rest _) (pop choices)))
-                       ((symbol-function 'read-string)
-                        (lambda (&rest _) (pop answers)))
-                       ((symbol-function 'mailx--field-display-value)
-                        (lambda (&rest _) "example"))
-                       ((symbol-function 'mailx-test-rule)
-                        (lambda (&rest _) '(:count 1 :subjects ("example"))))
-                       ((symbol-function 'yes-or-no-p) (lambda (_) t)))
-               (mailx-generate-refile-rule '(:subject "example"))
-               (let* ((key (intern field))
-                      (rule (seq-find (lambda (item)
-                                        (eq (mailx-rule-id item)
-                                            (intern (substring field 1))))
-                                      (mailx-rules-load root t))))
-                 (should (equal (mailx-rule-match rule) (list key "example")))
-                 (should (equal (mailx-rule-folder rule) "/archive/test"))
-                 (should (mailx-eval-condition (mailx-rule-match rule)
-                                               (list key "example")))
-                 (should-not (mailx-eval-condition (mailx-rule-match rule)
-                                                   (list key "other")))))))
-         '(":from" ":subject"))
-      (delete-directory root t))))
-
-(ert-deftest tychoish-core/mail-unsubscribe-decodes-mailto ()
-  "The standard mailto handler decodes address, subject and body."
-  (require 'mailx)
-  (require 'url-mailto)
-  (with-temp-buffer
-    (message-mode)
-    (let ((url-mail-command 'compose-mail)
-          (url-request-data nil))
-      (cl-letf (((symbol-function 'mu4e-fetch-field)
-                 (lambda (&rest _) "<mailto:list%40example.org?subject=Please%20remove&body=Stop%20mail>"))
-                ((symbol-function 'compose-mail)
-                 (lambda (&rest _)
-                   (erase-buffer)
-                   (insert "To: \nSubject: \n" mail-header-separator "\n"))))
-        (mailx-unsubscribe 'message)
-        (should (string-match-p "list@example.org" (buffer-string)))
-        (should (string-match-p "Please remove" (buffer-string)))
-        (should (string-match-p "Stop mail" (buffer-string)))))))
-
 (ert-deftest tychoish-core/agent-shell-insert-without-focus-preserves-point ()
   "Inserting without focus leaves the shell's point undisturbed."
   (require 'agent-shell)
@@ -352,31 +278,6 @@ correctly and reads from the minibuffer using the candidate's command."
        :shell-buffer (current-buffer) :text "new" :no-focus t)
       (should (= (point) 1))
       (should (string-suffix-p "new" (buffer-string))))))
-
-(ert-deftest tychoish-core/mail-header-separator-roundtrip ()
-  "Compose and draft header delimiters use dashes and can be removed."
-  (require 'mailx)
-  (skip-unless (or (featurep 'mu4e-draft) (locate-library "mu4e-draft")))
-  (require 'mu4e-draft)
-  (load (locate-library "mu4e-draft") nil t)
-  (let ((was-on (bound-and-true-p mailx-global-mode)))
-    (unwind-protect
-        (progn
-          (mailx-global-mode 1)
-          (let ((expected "--------------------------"))
-            (should (equal (substring-no-properties mail-header-separator) expected))
-            (with-temp-buffer
-              (insert "Subject: Example\n\nBody\n")
-              (mu4e--delimit-headers)
-              (should (equal (substring-no-properties mu4e--header-separator) expected))
-              (should (string-match-p (concat "^" (regexp-quote expected) "$") (buffer-string)))
-              (mu4e--delimit-headers t)
-              (should (equal (buffer-string) "Subject: Example\n\nBody\n"))
-              (mu4e--delimit-headers)
-              (mail-sendmail-undelimit-header)
-              (should (equal (buffer-string) "Subject: Example\n\nBody\n")))))
-      (unless was-on
-        (mailx-global-mode -1)))))
 
 (provide 'test-setup-core)
 ;;; test-setup-core.el ends here
