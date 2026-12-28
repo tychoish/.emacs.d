@@ -26,3 +26,4 @@ request
 *.log
 /history
 *.elc
+/tree-sitter/
