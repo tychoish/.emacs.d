@@ -42,7 +42,7 @@
              (install-completion . (consult-denote consult-eglot embark-consult eglot-tempel tempel-collection))
              (install-denote . (denote-explore denote-journal-capture denote-markdown denote-sequence denote-silo))
              (install-git . (gist git-link magit-gh revbufs))
-             (install-handlers . (systemd yaml-pro pkgbuild-mode protobuf-mode cov undercover ninja-mode))
+             (install-handlers . (systemd yaml-pro pkgbuild-mode protobuf-mode cov undercover ninja-mode eliscript-mode))
              (install . (aggressive-fill-paragraph))))
 
      (defun bootstrap-initialize-packages ()
@@ -101,6 +101,7 @@
      (setq agent-shell-anthropic-default-session-mode-id "auto")
      (setq agent-shell-prefer-session-resume nil) ;; prefer session/load (replay)
      (setq agent-shell-quota-refresh-interval 300)
+     (setq agent-shell-inhibit-system-sleep nil) ;; avoid D-Bus timeouts over SSH/terminal
      (setq gptel-cache '(system tool))
 
      ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
