@@ -25,13 +25,13 @@ Parses the file directly so this works without magit or git."
   (bootstrap--git-repo-p (expand-file-name sub root)))
 
 (defun bootstrap--emacs-conf-uninstalled-submodules ()
-  "Return submodule paths in `user-emacs-directory' that are registered but not checked out."
+  "Return submodule paths in `user-emacs-directory' not yet checked out."
   (let ((root (expand-file-name user-emacs-directory)))
     (seq-remove (lambda (sub) (bootstrap--submodule-checked-out-p root sub))
                 (bootstrap--gitmodules-paths root))))
 
 (defun bootstrap--emacs-conf-check-submodules ()
-  "Warn if any `user-emacs-directory' submodules are registered but not checked out.
+  "Warn if any `user-emacs-directory' submodules are not checked out.
 
 Missing submodules referenced via `:load-path' in `use-package' forms
 otherwise fail silently when their autoloaded hooks fire, e.g. aborting

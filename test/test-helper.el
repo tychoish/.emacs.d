@@ -80,7 +80,7 @@ key event) are never confused with multi-character sequences like \"dv\"."
            (equal sv (substring lv 0 (length sv)))))))
 
 (defun transient-test/key-prefix-conflicts (keys)
-  "Return a list of (SHORT LONG) pairs where SHORT is a strict prefix of LONG in KEYS."
+  "Return (SHORT LONG) pairs where SHORT is a strict prefix of LONG in KEYS."
   (let (conflicts)
     (dolist (short keys)
       (dolist (long keys)

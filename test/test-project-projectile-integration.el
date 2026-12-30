@@ -21,7 +21,7 @@
   (projectile-project-name (project-root project)))
 
 (defmacro project-test--with-project-dir (marker &rest body)
-  "Create a temp directory containing MARKER file, bind `default-directory' to it, run BODY."
+  "Create temp dir with MARKER, bind `default-directory' to it, and run BODY."
   (declare (indent defun))
   `(let* ((dir (file-name-as-directory (make-temp-file "project-test-" t)))
           (default-directory dir))

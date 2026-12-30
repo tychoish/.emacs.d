@@ -970,7 +970,7 @@
 ;;; delight mode lighters
 
 (defmacro bootstrap-test/with-delight-applied (&rest body)
-  "Run BODY after ensuring delight lighters are applied, restoring previous mode state."
+  "Run BODY with delight lighters applied, then restore previous mode state."
   (declare (indent 0))
   `(let ((was-on (bound-and-true-p hud-modeline-mode)))
      (unwind-protect

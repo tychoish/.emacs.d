@@ -1,5 +1,5 @@
 (defmacro flex-defun (name args &rest body)
-  "Like `defun', but append `&rest _' to ARGS so extra arguments are silently ignored.
+  "Like `defun', but append `&rest _' to ARGS to ignore extra arguments.
 Useful for functions used as hooks or advice targets where callers may pass
 more arguments than the function cares about."
   (declare (indent defun) (doc-string 3))
@@ -85,7 +85,8 @@ The gopls entry is resolved dynamically via `tychoish--gopls-mcp-resolve'
 and prepended by `tychoish--mcp-build-servers'.
 Each entry is a plist with one of:
   (:name NAME :command CMD :args (ARGS...) [:env ((K . V) ...)] [:disabled t])
-  (:name NAME :url URL [:transport http|sse] [:headers ((K . V) ...)] [:disabled t])
+  (:name NAME :url URL [:transport http|sse] [:headers ((K . V) ...)]
+   [:disabled t])
 Entries with `:disabled t' are excluded by `tychoish--mcp-build-servers'.")
 
 (defun tychoish--mcp-servers-init (&optional force)
